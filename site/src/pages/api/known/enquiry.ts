@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { known } from '../../../lib/known';
-import { SITE, layout, send } from '../../../lib/email';
+import { HOUSE, SITE, layout, send } from '../../../lib/email';
 
 export const prerender = false;
 
@@ -119,8 +119,10 @@ async function notifyCompany(e: {
     )
     .join('');
 
+  // To the house inbox, not known.contact: that address is the sender, and
+  // the mail service will not deliver to its own domain (see HOUSE).
   await send({
-    to: known.contact,
+    to: HOUSE,
     replyTo: e.email,
     subject: `Supporter: ${e.name ?? e.email}${e.band ? ` — ${e.band}` : ''}`,
     html: layout({

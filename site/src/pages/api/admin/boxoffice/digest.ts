@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { isAdmin } from '../../../../lib/admin';
 import { stock, stopTotals } from '../../../../lib/boxoffice-report';
 import { money, showTime } from '../../../../lib/boxoffice';
-import { layout, send, FROM, SITE } from '../../../../lib/email';
+import { layout, send, HOUSE, SITE } from '../../../../lib/email';
 
 export const prerender = false;
 
@@ -13,7 +13,8 @@ export const prerender = false;
  *
  * Fired by a GitHub Actions cron with the admin bearer token — the same
  * token that already guards /api/stats — so there is no second scheduler
- * to look after. Sent to DIGEST_TO, or the house address.
+ * to look after. Sent to DIGEST_TO, or the house inbox (HOUSE in
+ * lib/email — the sending address itself is not a deliverable mailbox).
  */
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), {
@@ -94,7 +95,7 @@ export const POST: APIRoute = async ({ request, url }) => {
       ? h('Low stock') + li(lowStock.map((l) => `${l.sku}${l.size ? ' ' + l.size : ''}: ${l.on_hand} left`))
       : '');
 
-  const to = (env as unknown as { DIGEST_TO?: string }).DIGEST_TO || FROM.email;
+  const to = (env as unknown as { DIGEST_TO?: string }).DIGEST_TO || HOUSE;
   try {
     await send({
       to,

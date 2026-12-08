@@ -12,6 +12,15 @@ import { env } from 'cloudflare:workers';
 export const SITE = 'https://4estfilms.studio';
 export const FROM = { email: 'hello@4estfilms.studio', name: '4est Films' };
 
+/**
+ * Where mail to the house actually lands. hello@ is the sending address,
+ * not a mailbox: Cloudflare Email Service will not deliver to the sender's
+ * own domain, so a send addressed there throws and the message is lost —
+ * the morning digest died exactly this way (Dec 5–7, 2026), and so did the
+ * Known enquiry notifications. House mail goes to a real inbox instead.
+ */
+export const HOUSE = 'jeromy.darling@gmail.com';
+
 interface SendBinding {
   send(message: {
     to: string | { email: string; name?: string };
