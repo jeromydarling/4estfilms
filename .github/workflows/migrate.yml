@@ -157,9 +157,13 @@ jobs:
             d1 execute 4estfilms-db --${{ inputs.target }}
             --file migrations/0010_boxoffice.sql
 
-      # Seed data, deliberately separate: it is safe to skip in production
-      # once real stops exist, and every statement is INSERT OR IGNORE.
-      - name: Apply 0011 — box office example stops
+      # Example stops, for a local database only. It is not safe to run against
+      # production once real stops exist: its CROSS JOIN offers every catalogue
+      # item at every stop, so a stop whose merch has been taken off sale would
+      # have it all quietly put back. INSERT OR IGNORE skips rows that exist;
+      # it does not know a row was deleted on purpose.
+      - name: Apply 0011 — box office example stops (local only)
+        if: ${{ inputs.target == 'local' }}
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
         with:
