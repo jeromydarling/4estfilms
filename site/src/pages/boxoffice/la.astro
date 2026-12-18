@@ -45,6 +45,7 @@ const onSale = premiere?.status === 'on_sale';
         <span class="night__where">Laemmle Royal Theatre</span>
         <span class="night__what dim">
           The Los Angeles premiere night — one showing, with the filmmakers.
+          $25 early bird · $30 regular · 10% family discount.
         </span>
         <span class="night__state">
           <em class={onSale ? 'tag tag--go' : 'tag tag--go'}>
@@ -60,7 +61,10 @@ const onSale = premiere?.status === 'on_sale';
       <h2>One week only — Lumiere Cinema</h2>
       <p class="dim">
         Beverly Hills, Friday February 19 through Thursday February 25.
-        Three showings a day, at 1, 4 and 7pm.
+        Three showings a day, at 1, 4 and 7pm. Opening night, Friday
+        February 19, is premiere pricing: $25 early bird · $30 regular.
+        February 20–25, tickets are $15. A 10% family discount applies
+        when tickets open.
       </p>
       <ul class="days">
         {run.map((e) => (
