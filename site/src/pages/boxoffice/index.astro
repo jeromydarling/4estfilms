@@ -30,6 +30,12 @@ const rows = await Promise.all(
 );
 
 const legs = [...new Set(rows.map((r) => r.e.leg ?? 'The tour'))];
+
+// Legs with their own page: the section header links there.
+const legPages: Record<string, string> = {
+  'Dakota opening': '/boxoffice/sd',
+  California: '/boxoffice/ca',
+};
 ---
 
 <BoxOffice
@@ -44,10 +50,15 @@ const legs = [...new Set(rows.map((r) => r.e.leg ?? 'The tour'))];
     Sioux Falls opens the tour in January. California tickets go on sale
     Wednesday, December 30; the rest of the tour follows leg by leg.
   </p>
+  <p class="dim lede">
+    The world premiere has <a href="/boxoffice/sd">its own page</a>, and so
+    does the <a href="/boxoffice/ca">California leg</a>. Every stop is listed
+    below.
+  </p>
 
   {legs.map((leg) => (
     <section>
-      <h2>{leg}</h2>
+      <h2>{legPages[leg] ? <a href={legPages[leg]}>{leg}</a> : leg}</h2>
       <ul class="stops">
         {rows
           .filter((r) => (r.e.leg ?? 'The tour') === leg)

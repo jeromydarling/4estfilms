@@ -1,0 +1,156 @@
+---
+import BoxOffice from '../../layouts/BoxOffice.astro';
+import { listEvents } from '../../lib/boxoffice-db';
+import { TOUR, showTime } from '../../lib/boxoffice';
+
+export const prerender = false;
+
+// The California leg page: the URL under the Angelus ad's QR code
+// (/boxoffice/la redirects here). Los Angeles opens the leg — the
+// premiere night at the Laemmle Royal, then the one-week run at the
+// Lumiere, three showings a day grouped by day — and the leg runs up
+// the coast from there. Every California event in the box office shows
+// here, so new dates slot in as they lock. Nothing sells until
+// December 30; the rows are 'announced', and checkout refuses them.
+const events = await listEvents(['announced', 'on_sale', 'closed']);
+const california = events.filter((e) => e.leg === 'California');
+const premiere = california.find((e) => e.slug.startsWith('laemmle-royal'));
+const run = california.filter((e) => e.slug.startsWith('lumiere-'));
+const rest = california.filter(
+  (e) => e !== premiere && !e.slug.startsWith('lumiere-')
+);
+const anyOnSale = california.some((e) => e.status === 'on_sale');
+const tagFor = (e: (typeof california)[number]) =>
+  e.status === 'on_sale' ? 'Tickets' : 'On sale Dec 30';
+---
+
+<BoxOffice
+  title={`${TOUR.film} — California, February 2027`}
+  description={`The California leg of ${TOUR.film}: Los Angeles premiere February 18, 2027 at the Laemmle Royal, one week only at the Lumiere Cinema February 19–25, then Sacramento and San Diego. Tickets on sale December 30.`}
+>
+  <p class="eyebrow">California · February 2027</p>
+  <h1>{TOUR.film}</h1>
+  <p class="tagline dim">
+    The only priest in Nevada battles demons and outlaws for the soul of a
+    boy with no name.
+  </p>
+
+  <img class="poster" src="/og/hnim.jpg" alt={`Key art for ${TOUR.film}`}
+       width="1200" height="630" loading="eager" />
+
+  {!anyOnSale && (
+    <div class="note">
+      Tickets for California go on sale <strong>Wednesday, December 30</strong>.
+      The dates below are set — this page is where they will open.
+    </div>
+  )}
+
+  {premiere && (
+    <section>
+      <h2>Los Angeles — the premiere</h2>
+      <a class="night" href={`/boxoffice/${premiere.slug}/`}>
+        <span class="night__when">{showTime(premiere.starts_at)}</span>
+        <span class="night__where">Laemmle Royal Theatre</span>
+        <span class="night__what dim">
+          The Los Angeles premiere night — one showing, with the filmmakers.
+          $25 early bird · $30 regular · 10% family discount.
+        </span>
+        <span class="night__state">
+          <em class="tag tag--go">{tagFor(premiere)}</em>
+        </span>
+      </a>
+    </section>
+  )}
+
+  {!!run.length && (
+    <section>
+      <h2>One week only — Lumiere Cinema</h2>
+      <p class="dim">
+        Beverly Hills, Friday February 19 through Thursday February 25.
+        Three showings a day, at 1, 4 and 7pm. Opening night, Friday
+        February 19, is premiere pricing: $25 early bird · $30 regular.
+        February 20–25, tickets are $15. A 10% family discount applies
+        when tickets open.
+      </p>
+      <ul class="days">
+        {run.map((e) => (
+          <li class="day">
+            <a href={`/boxoffice/${e.slug}/`} class="day__link">
+              <span class="day__when">
+                {new Date(e.starts_at).toLocaleDateString('en-US', {
+                  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Los_Angeles',
+                })}
+              </span>
+              <span class="day__times dim">1:00 · 4:00 · 7:00pm</span>
+              <span class="day__state">
+                <em class="tag tag--go">{tagFor(e)}</em>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {!!rest.length && (
+    <section>
+      <h2>Up the coast</h2>
+      <ul class="days">
+        {rest.map((e) => (
+          <li class="day">
+            <a href={`/boxoffice/${e.slug}/`} class="day__link">
+              <span class="day__when">{showTime(e.starts_at)}</span>
+              <span class="day__where">
+                {e.city}{e.region ? `, ${e.region}` : ''} — {e.venue}
+              </span>
+              {e.blurb && <span class="day__what dim">{e.blurb}</span>}
+              <span class="day__state">
+                <em class="tag tag--go">{tagFor(e)}</em>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <p class="fine">
+    California is one leg of a national tour. Every stop, with dates, is on
+    the <a href="/boxoffice/">full tour listing</a>.
+  </p>
+</BoxOffice>
+
+<style>
+  .tagline { font-size: 1.08rem; margin: 0 0 1.2rem; }
+  .poster {
+    display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630;
+    object-fit: cover; border-radius: 4px; margin: 0 0 1.4rem;
+  }
+  .night, .day__link {
+    display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem;
+    padding: 1rem .2rem; text-decoration: none; color: var(--parchment);
+    align-items: center; min-height: 4.4rem;
+  }
+  .night { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .night:hover, .day__link:hover { background: var(--ground-2); }
+  .night__when, .day__when {
+    grid-column: 1; font-family: var(--mono); font-size: .64rem;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--brass);
+  }
+  .day__when { font-size: .72rem; }
+  .night__where, .day__where { grid-column: 1; font-family: var(--display); font-size: 1.3rem; }
+  .day__where { font-size: 1.15rem; }
+  .night__what, .day__times, .day__what { grid-column: 1; font-size: .92rem; }
+  .night__state, .day__state { grid-column: 2; grid-row: 1 / span 3; }
+  .days { list-style: none; margin: 0; padding: 0; }
+  .day { border-top: 1px solid var(--rule); }
+  .day:last-child { border-bottom: 1px solid var(--rule); }
+  .tag {
+    font-family: var(--mono); font-style: normal; font-size: .6rem;
+    letter-spacing: .14em; text-transform: uppercase;
+    border: 1px solid var(--rule); border-radius: 999px;
+    padding: .3rem .7rem; white-space: nowrap; color: var(--parchment-dim);
+  }
+  .tag--go { color: var(--brass-lift); border-color: var(--brass); }
+  .fine { margin-top: 2.5rem; }
+</style>

@@ -1,0 +1,110 @@
+---
+import BoxOffice from '../../layouts/BoxOffice.astro';
+import { listEvents, soldAdmits } from '../../lib/boxoffice-db';
+import { TOUR, showTime } from '../../lib/boxoffice';
+
+export const prerender = false;
+
+// The South Dakota page: the world premiere, two nights at the State
+// Theatre in Sioux Falls. These are the tour's first tickets and they
+// are on sale now — each night links to its own event page, where the
+// existing checkout runs. Nothing here duplicates the events.
+const events = await listEvents(['announced', 'on_sale', 'closed']);
+const nights = events.filter((e) => e.slug.startsWith('sioux-falls-state'));
+const rows = await Promise.all(
+  nights.map(async (e) => {
+    const sold = await soldAdmits(e.id);
+    const left = e.capacity - sold;
+    const tag =
+      e.status !== 'on_sale'
+        ? { label: 'Not on sale', cls: 'tag' }
+        : left <= 0
+          ? { label: 'Sold out', cls: 'tag tag--out' }
+          : left <= 20
+            ? { label: `${left} left`, cls: 'tag tag--few' }
+            : { label: 'Tickets — $20', cls: 'tag tag--go' };
+    return { e, tag };
+  })
+);
+---
+
+<BoxOffice
+  title={`${TOUR.film} — world premiere, Sioux Falls`}
+  description={`The world premiere of ${TOUR.film}: Monday January 25 and Tuesday January 26, 2027 at the State Theatre, Sioux Falls. Doors 5pm, film 6:15pm. Tickets $20, on sale now.`}
+>
+  <p class="eyebrow">Sioux Falls, South Dakota · January 2027</p>
+  <h1>{TOUR.film}</h1>
+  <p class="tagline dim">
+    The only priest in Nevada battles demons and outlaws for the soul of a
+    boy with no name.
+  </p>
+
+  <img class="poster" src="/og/hnim.jpg" alt={`Key art for ${TOUR.film}`}
+       width="1200" height="630" loading="eager" />
+
+  <section>
+    <h2>The world premiere</h2>
+    <p class="dim">
+      Two nights at the State Theatre — the house that premiered our first
+      film, <em>Strung</em>, twice. Doors at 5:00pm, the film at 6:15pm,
+      and the filmmakers in the room. Tickets are $20.
+    </p>
+    <ul class="days">
+      {rows.map(({ e, tag }) => (
+        <li class="day">
+          <a href={`/boxoffice/${e.slug}/`} class="day__link">
+            <span class="day__when">{showTime(e.starts_at)}</span>
+            <span class="day__where">State Theatre, Sioux Falls</span>
+            <span class="day__what dim">
+              Doors 5:00pm · film 6:15pm · 316 S Phillips Ave
+            </span>
+            <span class="day__state">
+              <em class={tag.cls}>{tag.label}</em>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <p class="fine">
+    Sioux Falls opens a national tour. Every stop, with dates, is on the
+    <a href="/boxoffice/">full tour listing</a> — California follows in
+    February, with tickets on sale December 30 on the
+    <a href="/boxoffice/ca">California page</a>.
+  </p>
+</BoxOffice>
+
+<style>
+  .tagline { font-size: 1.08rem; margin: 0 0 1.2rem; }
+  .poster {
+    display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630;
+    object-fit: cover; border-radius: 4px; margin: 0 0 1.4rem;
+  }
+  .day__link {
+    display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem;
+    padding: 1rem .2rem; text-decoration: none; color: var(--parchment);
+    align-items: center; min-height: 4.4rem;
+  }
+  .day__link:hover { background: var(--ground-2); }
+  .day__when {
+    grid-column: 1; font-family: var(--mono); font-size: .72rem;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--brass);
+  }
+  .day__where { grid-column: 1; font-family: var(--display); font-size: 1.3rem; }
+  .day__what { grid-column: 1; font-size: .92rem; }
+  .day__state { grid-column: 2; grid-row: 1 / span 3; }
+  .days { list-style: none; margin: 0; padding: 0; }
+  .day { border-top: 1px solid var(--rule); }
+  .day:last-child { border-bottom: 1px solid var(--rule); }
+  .tag {
+    font-family: var(--mono); font-style: normal; font-size: .6rem;
+    letter-spacing: .14em; text-transform: uppercase;
+    border: 1px solid var(--rule); border-radius: 999px;
+    padding: .3rem .7rem; white-space: nowrap; color: var(--parchment-dim);
+  }
+  .tag--go { color: var(--brass-lift); border-color: var(--brass); }
+  .tag--few { color: #e0b36a; border-color: #8a6a28; }
+  .tag--out { color: var(--warm); }
+  .fine { margin-top: 2.5rem; }
+</style>
