@@ -5,7 +5,7 @@ import { TOUR, showTime } from '../../lib/boxoffice';
 
 export const prerender = false;
 
-const events = await listEvents(['on_sale', 'closed']);
+const events = await listEvents(['on_sale', 'closed', 'announced']);
 const rows = await Promise.all(
   events.map(async (e) => {
     const sold = await soldAdmits(e.id);
@@ -14,8 +14,12 @@ const rows = await Promise.all(
     // Worked out here rather than in the markup: a `<=` inside a JSX
     // expression is parsed as the start of an element.
     const tag =
-      e.status !== 'on_sale'
-        ? { label: 'Not on sale', cls: 'tag' }
+      e.status === 'announced'
+        ? e.leg === 'California'
+          ? { label: 'On sale Dec 30', cls: 'tag tag--go' }
+          : { label: 'Announced', cls: 'tag' }
+        : e.status !== 'on_sale'
+          ? { label: 'Not on sale', cls: 'tag' }
         : soldOut
           ? { label: 'Sold out', cls: 'tag tag--out' }
           : left <= 20
@@ -30,13 +34,15 @@ const legs = [...new Set(rows.map((r) => r.e.leg ?? 'The tour'))];
 
 <BoxOffice
   title={`${TOUR.film} — the ${TOUR.year} tour`}
-  description={`Tickets for the ${TOUR.year} theatrical tour of ${TOUR.film}. Forty-eight stops, self-distributed, one town at a time.`}
+  description={`Tickets and dates for the ${TOUR.year} theatrical tour of ${TOUR.film} — self-distributed, one town at a time.`}
 >
   <p class="eyebrow">A {TOUR.year} theatrical tour</p>
   <h1>{TOUR.film}</h1>
   <p class="dim lede">
-    We are taking this film to forty-eight towns ourselves — renting the houses,
-    running our own door, and bringing it to the people who asked for it.
+    We are taking this film on the road ourselves in {TOUR.year} — renting the
+    houses, running our own door, and bringing it to the people who asked for it.
+    Sioux Falls opens the tour in January. California tickets go on sale
+    Wednesday, December 30; the rest of the tour follows leg by leg.
   </p>
 
   {legs.map((leg) => (

@@ -17,7 +17,8 @@ const [products, offered, sold] = await Promise.all([
 
 // Holds come off what the web may sell; the door still has them.
 const left = event.capacity - (event.holds ?? 0) - sold;
-const soldOut = left <= 0;
+// Capacity 0 means the house size is not confirmed yet — never sold out.
+const soldOut = event.capacity > 0 && left <= 0;
 const onSale = event.status === 'on_sale' && !soldOut;
 // Same reason as the index: `<=` in a JSX expression starts an element.
 const nearlyFull = left <= 25;
@@ -62,7 +63,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
     <div><dt>Film</dt><dd>{event.title}</dd></div>
     <div><dt>Showtime</dt><dd>{showTime(event.starts_at)}</dd></div>
     {event.doors_at && <div><dt>Doors</dt><dd>{showTime(event.doors_at)}</dd></div>}
-    <div><dt>House</dt><dd>{event.capacity} seats</dd></div>
+    {event.capacity > 0 && <div><dt>House</dt><dd>{event.capacity} seats</dd></div>}
   </dl>
 
   {event.venue_address && (
@@ -105,7 +106,9 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
       {soldOut
         ? <>This stop is <strong>sold out</strong>. If we add a second showing here, the
             people on this list hear first.</>
-        : <>Tickets for this stop aren’t on sale yet.</>}
+        : event.status === 'announced' && event.leg === 'California'
+          ? <>Tickets for this stop go on sale <strong>Wednesday, December 30</strong>.</>
+          : <>Tickets for this stop aren’t on sale yet.</>}
     </div>
   ) : (
     <form class="shop" data-shop data-slug={event.slug}>

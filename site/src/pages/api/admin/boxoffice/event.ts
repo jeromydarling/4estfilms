@@ -100,7 +100,7 @@ export const POST: APIRoute = async ({ request, url }) => {
     poster: str('poster', 300),
     rental_cents: toCents(f.get('rental')),
     leg: str('leg', 80),
-    status: ['draft', 'on_sale', 'closed', 'past'].includes(String(f.get('status')))
+    status: ['draft', 'announced', 'on_sale', 'closed', 'past'].includes(String(f.get('status')))
       ? String(f.get('status'))
       : 'draft',
     notes: str('notes', 2000),
