@@ -11,7 +11,7 @@ export const prerender = false;
 // Lumiere, three showings a day grouped by day — and the leg runs up
 // the coast from there. Every California event in the box office shows
 // here, so new dates slot in as they lock. Nothing sells until
-// December 30; the rows are 'announced', and checkout refuses them.
+// January 1; the rows are 'announced', and checkout refuses them.
 const events = await listEvents(['announced', 'on_sale', 'closed']);
 const california = events.filter((e) => e.leg === 'California');
 const premiere = california.find((e) => e.slug.startsWith('laemmle-royal'));
@@ -21,12 +21,12 @@ const rest = california.filter(
 );
 const anyOnSale = california.some((e) => e.status === 'on_sale');
 const tagFor = (e: (typeof california)[number]) =>
-  e.status === 'on_sale' ? 'Tickets' : 'On sale Dec 30';
+  e.status === 'on_sale' ? 'Tickets' : 'On sale Jan 1';
 ---
 
 <BoxOffice
   title={`${TOUR.film} — California, February 2027`}
-  description={`The California leg of ${TOUR.film}: Los Angeles premiere February 18, 2027 at the Laemmle Royal, one week only at the Lumiere Cinema February 19–25, then Sacramento and San Diego. Tickets on sale December 30.`}
+  description={`The California leg of ${TOUR.film}: Los Angeles premiere February 18, 2027 at the Laemmle Royal, one week only at the Lumiere Cinema February 19–25, then Sacramento and San Diego. Tickets on sale January 1.`}
 >
   <p class="eyebrow">California · February 2027</p>
   <h1>{TOUR.film}</h1>
@@ -40,7 +40,7 @@ const tagFor = (e: (typeof california)[number]) =>
 
   {!anyOnSale && (
     <div class="note">
-      Tickets for California go on sale <strong>Wednesday, December 30</strong>.
+      Tickets for California go on sale <strong>Friday, January 1</strong>.
       The dates below are set — this page is where they will open.
     </div>
   )}

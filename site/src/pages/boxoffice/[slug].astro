@@ -107,7 +107,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         ? <>This stop is <strong>sold out</strong>. If we add a second showing here, the
             people on this list hear first.</>
         : event.status === 'announced' && event.leg === 'California'
-          ? <>Tickets for this stop go on sale <strong>Wednesday, December 30</strong>.
+          ? <>Tickets for this stop go on sale <strong>Friday, January 1</strong>.
               {seats.length > 0 && (seats[0].price_cents === 2500
                 ? <> $25 early bird · $30 regular · 10% family discount.</>
                 : <> {money(seats[0].price_cents)} a ticket.</>)}</>
