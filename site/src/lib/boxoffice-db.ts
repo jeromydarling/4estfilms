@@ -228,6 +228,8 @@ export interface PromoRow {
   max_uses: number | null;
   uses: number;
   active: number;
+  /** The moment the code stops working. Null = never. */
+  expires_at?: string | null;
 }
 
 /** Looks up a code and says plainly why it will not work, if it will not. */
@@ -245,6 +247,9 @@ export async function checkPromo(
     .first<PromoRow>();
 
   if (!row || !row.active) return { promo: null, error: 'That code isn’t valid.' };
+  if (row.expires_at && Date.now() >= Date.parse(row.expires_at)) {
+    return { promo: null, error: 'That code has expired.' };
+  }
   if (row.event_id !== null && row.event_id !== eventId) {
     return { promo: null, error: 'That code is for a different stop.' };
   }
