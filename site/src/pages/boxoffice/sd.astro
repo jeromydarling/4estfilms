@@ -34,9 +34,9 @@ const rows = await Promise.all(
 
 <BoxOffice
   title={`${TOUR.film} — world premiere, Sioux Falls`}
-  description={`The world premiere of ${TOUR.film}: Monday January 25 and Tuesday January 26, 2027 at the State Theatre, Sioux Falls. Doors 5pm, film 6:15pm. Tickets $20, on sale now.`}
+  description={`The red carpet world premiere of ${TOUR.film}: Monday January 25 and Tuesday January 26, 2027 at the State Theatre, Sioux Falls. Doors 5pm, film 6:15pm, Q&A with the director and stars after the film. Tickets $20, on sale now.`}
 >
-  <p class="eyebrow">Sioux Falls, South Dakota · January 2027</p>
+  <p class="eyebrow">Red carpet world premiere · Sioux Falls, South Dakota · January 2027</p>
   <h1>{TOUR.film}</h1>
   <p class="tagline dim">
     The only priest in Nevada battles demons and outlaws for the soul of a
@@ -49,10 +49,16 @@ const rows = await Promise.all(
   <section>
     <h2>The world premiere</h2>
     <p class="dim">
-      Two nights at the State Theatre — the house that premiered our first
-      film, <em>Strung</em>, twice. Doors at 5:00pm, the film at 6:15pm,
-      and the filmmakers in the room. Tickets are $20.
+      A red carpet event at the State Theatre, Sioux Falls — the house that
+      premiered our award-winning film, <em>Strung</em>. Doors open at
+      5:00pm: come early and take pictures with the creators. The film begins
+      at 6:15pm, and a Q&amp;A with the director and stars follows the film.
     </p>
+    <dl class="billing">
+      <div><dt>Director</dt><dd>Joseph Bezenek <span class="dim">— Sioux Falls native</span></dd></div>
+      <div><dt>Starring</dt><dd>Jeromy Darling, Wyatt Darling, Brittany Benjamin, and more</dd></div>
+    </dl>
+    <p class="dim">Two nights, Monday and Tuesday. Tickets are $20.</p>
     <ul class="days">
       {rows.map(({ e, tag, urgent, left }) => (
         <li class="day">
@@ -113,6 +119,19 @@ const rows = await Promise.all(
     text-transform: uppercase; color: var(--parchment); margin-top: .3rem;
   }
   .days { list-style: none; margin: 0; padding: 0; }
+  /* Who will be there. Rows and type match the facts list on each night's page;
+     the names stay in full parchment rather than its dimmer tone, because the
+     people are the point of this list. */
+  .billing { margin: 1.2rem 0; border-top: 1px solid var(--rule); }
+  .billing > div {
+    display: flex; justify-content: space-between; gap: 1rem;
+    padding: .55rem 0; border-bottom: 1px solid var(--rule);
+  }
+  .billing dt {
+    font-family: var(--mono); font-size: .6rem; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--warm); padding-top: .3rem; flex: 0 0 auto;
+  }
+  .billing dd { margin: 0; text-align: right; font-size: .95rem; }
   .day { border-top: 1px solid var(--rule); }
   .day:last-child { border-bottom: 1px solid var(--rule); }
   .tag {
