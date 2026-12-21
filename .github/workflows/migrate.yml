@@ -288,6 +288,42 @@ jobs:
             --command "SELECT name FROM pragma_table_info('bo_settlements')
             WHERE name IN ('code')"
 
+      # ALTER-based: a re-run fails on the first duplicate column, which is why
+      # the data lives in 0023 and the confirm step proves the columns landed.
+      - name: Apply 0022 — VIP columns
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --file migrations/0022_boxoffice_vip.sql
+
+      - name: Confirm 0022 — VIP columns on events and tickets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --command "SELECT 'bo_events' AS t, name FROM pragma_table_info('bo_events')
+            WHERE name IN ('vip_cap', 'vip_release_at')
+            UNION ALL SELECT 'bo_tickets', name FROM pragma_table_info('bo_tickets')
+            WHERE name = 'tier'"
+
+      - name: Apply 0023 — Sioux Falls VIP and the 100-a-night pool
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --file migrations/0023_boxoffice_vip_sioux_falls.sql
+
       - name: Confirm schema
         uses: cloudflare/wrangler-action@v3
         with:
