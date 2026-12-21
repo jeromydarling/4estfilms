@@ -1,7 +1,7 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
 import { getEvent, getOffered, getProducts, listEvents, poolFor } from '../../lib/boxoffice-db';
-import { SPONSOR, TOUR, URGENCY_AT, VIP, money, showTime, vipOpen } from '../../lib/boxoffice';
+import { OFFERING, SPONSOR, TOUR, URGENCY_AT, VIP, money, showTime, vipOpen } from '../../lib/boxoffice';
 
 export const prerender = false;
 
@@ -114,6 +114,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
   )}
 
   {!onSale ? (
+    <>
     <div class={`note ${soldOut ? 'note--bad' : ''}`}>
       {soldOut
         ? <>This stop is <strong>sold out</strong>. If we add a second showing here, the
@@ -125,6 +126,11 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
                 : <> {money(seats[0].price_cents)} a ticket.</>)}</>
           : <>Tickets for this stop aren’t on sale yet.</>}
     </div>
+    <p class="gift__fallback">
+      You can still help keep the tour going around the country:
+      <a href="/boxoffice/give/">give to the tour</a>.
+    </p>
+    </>
   ) : (
     <form class="shop" data-shop data-slug={event.slug}>
       <h2>Tickets</h2>
@@ -235,6 +241,28 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         </label>
       </div>
 
+      <section class="gift" aria-labelledby="gift-h">
+        <p class="gift__eyebrow">Before you check out</p>
+        <h2 id="gift-h" class="gift__h">Give generously.</h2>
+        <p class="gift__p">
+          Your ticket covers the night. <strong>Your gift keeps the tour going</strong> —
+          this film, town after town, around the country. Every gift here goes to
+          one thing: keeping the tour on the road.
+        </p>
+        <div class="gift__amts" role="group" aria-label="Choose a gift amount">
+          {OFFERING.presets.map((c) => (
+            <a class="gift__amt" href={`/boxoffice/give/?amount=${c}`} target="_blank" rel="noopener">
+              {money(c).replace(/\.00$/, '')}
+            </a>
+          ))}
+          <a class="gift__amt gift__amt--other" href="/boxoffice/give/" target="_blank" rel="noopener">Any amount</a>
+        </div>
+        <p class="gift__fine">
+          Opens in a new tab, so your tickets stay right here. As our thanks, the
+          making-of documentary and the songs from the film come to your inbox.
+        </p>
+      </section>
+
       <h2>Promo code</h2>
       <p class="fine">
         If a parish or group sent you here, their code tells us they did. If you came by their link, the code is already in.
@@ -283,11 +311,6 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
     </form>
   )}
 
-  <p class="give fine">
-    If the night moves you — <a href={`/boxoffice/give/${event.slug}/`}>a free-will offering</a>,
-    any amount. It goes to the parish, and the making-of documentary and the
-    songs from the film come with it.
-  </p>
 </BoxOffice>
 
 <script>
@@ -725,7 +748,37 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
 
   .shop__msg { font-size: .92rem; min-height: 1.3em; margin: .7rem 0 0; color: var(--parchment-dim); }
   .shop__msg[data-state='err'] { color: #e9b4b4; }
-  .give { margin-top: 2.2rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
+  /* The ask. Loud on purpose: it sits above the total so it is read before
+     the card comes out, and it is the only thing on the page with a full
+     brass frame. */
+  .gift {
+    margin: 2rem 0 1.6rem; padding: 1.3rem 1.2rem 1.2rem;
+    border: 2px solid var(--brass); border-radius: 6px;
+    background: var(--ground-3);
+    box-shadow: 0 0 0 4px rgba(201, 162, 75, .14);
+  }
+  .gift__eyebrow {
+    margin: 0 0 .3rem; font-family: var(--mono); font-size: .7rem;
+    letter-spacing: .2em; text-transform: uppercase; color: var(--brass-lift);
+  }
+  .gift__h {
+    margin: 0 0 .6rem; font-family: var(--display);
+    font-size: clamp(2rem, 9vw, 2.8rem); line-height: 1.05; color: var(--parchment);
+  }
+  .gift__p { margin: 0 0 1rem; font-size: 1.1rem; line-height: 1.5; }
+  .gift__p strong { color: var(--brass-lift); }
+  .gift__amts { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 .9rem; }
+  .gift__amt {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 4.4rem; min-height: 3.2rem; padding: 0 1.1rem;
+    border: 2px solid var(--brass); border-radius: 4px;
+    font-family: var(--display); font-size: 1.35rem; text-decoration: none;
+    color: var(--parchment); background: var(--ground-2);
+  }
+  .gift__amt:hover, .gift__amt:focus-visible { background: var(--brass); color: var(--ground-2); }
+  .gift__amt--other { font-size: 1.05rem; flex: 1 1 8rem; }
+  .gift__fallback { margin: 1rem 0 0; font-size: 1.05rem; }
+  .gift__fine { margin: 0; font-size: .9rem; color: var(--warm); }
   .wait { margin-top: 1.4rem; }
   .opt { display: flex; gap: .6rem; align-items: flex-start; margin: 1rem 0 1.2rem; font-size: .92rem; color: var(--parchment-dim); cursor: pointer; }
   .opt input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; flex: 0 0 auto; accent-color: var(--brass); }

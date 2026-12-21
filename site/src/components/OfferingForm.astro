@@ -70,6 +70,11 @@ const min = OFFERING.minCents / 100;
       });
     }
 
+    // /boxoffice/give/?amount=2500 opens with that gift already chosen, so a
+    // tap on "$25" in a ticket page's ask lands one tap from paying.
+    const want = Number(new URLSearchParams(location.search).get('amount'));
+    presets.find((b) => Number(b.dataset.amount) === want)?.click();
+
     other.addEventListener('input', () => {
       const n = Number(other.value.replace(/[$,\s]/g, ''));
       // Rounded, not truncated: 12.99 is 1299, not 1298.
