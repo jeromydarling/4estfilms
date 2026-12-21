@@ -39,12 +39,44 @@ jobs:
       # Coupling them meant every site deploy needed D1 write on the token and
       # a database hiccup could block shipping the site.
 
+      # The token is pasted into GitHub by a person. A trailing newline or a
+      # leading "Bearer " is invisible in the settings page and turns a good
+      # token into "Invalid access token" at deploy time. Tidy it, then ask
+      # Cloudflare about it so a failure says why: is the token valid, and can
+      # it read this Worker? Nothing here prints the token itself.
+      - name: Check the Cloudflare token
+        env:
+          RAW: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -u
+          clean="$(printf '%s' "$RAW" | tr -d '[:space:]')"
+          case "$clean" in [Bb]earer*) clean="${clean#[Bb]earer}" ;; esac
+          acct="$(printf '%s' "$ACCT" | tr -d '[:space:]')"
+          if [ -z "$clean" ]; then echo "::error::CLOUDFLARE_API_TOKEN is empty in the production environment"; exit 1; fi
+          if [ -z "$acct" ]; then echo "::error::CLOUDFLARE_ACCOUNT_ID is empty in the production environment"; exit 1; fi
+          echo "::add-mask::$clean"
+          echo "::add-mask::$acct"
+          echo "token: ${#RAW} characters stored, ${#clean} after tidying; account id: ${#acct} characters"
+          if [ "${#RAW}" != "${#clean}" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN has whitespace or a 'Bearer' prefix; using the tidied value. Saving it bare removes this warning."
+          fi
+
+          api() { curl -sS --max-time 20 "https://api.cloudflare.com/client/v4/$1" -H "Authorization: Bearer $clean" || true; }
+          say() { jq -r --arg l "$1" '"\($l): success=\(.success // false) status=\(.result.status // "-") \([.errors[]?.message] | join("; "))"' 2>/dev/null || echo "$1: (no readable reply)"; }
+          api "user/tokens/verify" | say "user token verify"
+          api "accounts/$acct/tokens/verify" | say "account token verify"
+          api "accounts/$acct/workers/services/4estfilms" | say "read the 4estfilms Worker"
+
+          echo "CF_TOKEN=$clean" >> "$GITHUB_ENV"
+          echo "CF_ACCOUNT=$acct" >> "$GITHUB_ENV"
+
       - name: Deploy
         id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ env.CF_TOKEN }}
+          accountId: ${{ env.CF_ACCOUNT }}
           workingDirectory: site
           command: deploy
 
