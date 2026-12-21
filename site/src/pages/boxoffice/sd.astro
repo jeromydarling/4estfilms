@@ -1,7 +1,7 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
 import { listEvents, soldAdmits } from '../../lib/boxoffice-db';
-import { TOUR, showTime } from '../../lib/boxoffice';
+import { TOUR, URGENCY_AT, seatsLeft, showTime } from '../../lib/boxoffice';
 
 export const prerender = false;
 
@@ -14,16 +14,20 @@ const nights = events.filter((e) => e.slug.startsWith('sioux-falls-state'));
 const rows = await Promise.all(
   nights.map(async (e) => {
     const sold = await soldAdmits(e.id);
-    const left = e.capacity - sold;
+    // Holds come off what the web may sell — the same sum as the night's own
+    // page, so the two can never disagree about how many are left.
+    const left = seatsLeft(e, sold);
+    const live = e.status === 'on_sale' && left > 0;
+    // Worked out here rather than in the markup: a `<=` inside a JSX
+    // expression is parsed as the start of an element.
+    const urgent = live && left <= URGENCY_AT;
     const tag =
       e.status !== 'on_sale'
         ? { label: 'Not on sale', cls: 'tag' }
         : left <= 0
           ? { label: 'Sold out', cls: 'tag tag--out' }
-          : left <= 20
-            ? { label: `${left} left`, cls: 'tag tag--few' }
-            : { label: 'Tickets — $20', cls: 'tag tag--go' };
-    return { e, tag };
+          : { label: 'Tickets — $20', cls: 'tag tag--go' };
+    return { e, tag, urgent, left };
   })
 );
 ---
@@ -50,7 +54,7 @@ const rows = await Promise.all(
       and the filmmakers in the room. Tickets are $20.
     </p>
     <ul class="days">
-      {rows.map(({ e, tag }) => (
+      {rows.map(({ e, tag, urgent, left }) => (
         <li class="day">
           <a href={`/boxoffice/${e.slug}/`} class="day__link">
             <span class="day__when">{showTime(e.starts_at)}</span>
@@ -59,7 +63,14 @@ const rows = await Promise.all(
               Doors 5:00pm · film 6:15pm · 316 S Phillips Ave
             </span>
             <span class="day__state">
-              <em class={tag.cls}>{tag.label}</em>
+              {urgent ? (
+                <span class="left">
+                  <span class="left__n">{left}</span>
+                  <span class="left__l">{left === 1 ? 'Ticket left' : 'Tickets left'}</span>
+                </span>
+              ) : (
+                <em class={tag.cls}>{tag.label}</em>
+              )}
             </span>
           </a>
         </li>
@@ -94,6 +105,13 @@ const rows = await Promise.all(
   .day__where { grid-column: 1; font-family: var(--display); font-size: 1.3rem; }
   .day__what { grid-column: 1; font-size: .92rem; }
   .day__state { grid-column: 2; grid-row: 1 / span 3; }
+  /* The urgency counter, same voice as the one on each night's own page. */
+  .left { display: flex; flex-direction: column; align-items: center; line-height: 1; text-align: center; }
+  .left__n { font-family: var(--display); font-size: clamp(2.6rem, 13vw, 3.6rem); color: var(--brass-lift); }
+  .left__l {
+    font-family: var(--display); font-size: .78rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--parchment); margin-top: .3rem;
+  }
   .days { list-style: none; margin: 0; padding: 0; }
   .day { border-top: 1px solid var(--rule); }
   .day:last-child { border-bottom: 1px solid var(--rule); }
@@ -104,7 +122,6 @@ const rows = await Promise.all(
     padding: .3rem .7rem; white-space: nowrap; color: var(--parchment-dim);
   }
   .tag--go { color: var(--brass-lift); border-color: var(--brass); }
-  .tag--few { color: #e0b36a; border-color: #8a6a28; }
   .tag--out { color: var(--warm); }
   .fine { margin-top: 2.5rem; }
 </style>

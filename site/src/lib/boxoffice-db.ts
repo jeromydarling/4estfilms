@@ -3,6 +3,7 @@ import {
   SPONSOR,
   newTicketCode,
   parseConsumes,
+  seatsLeft,
   priceBasket,
   sponsorTier,
   type BasketLine,
@@ -425,7 +426,7 @@ export async function quote(
   // Holds come off what the web may sell. The door is the house's own hand
   // and sells into them — that is what they are held for.
   const sold = await soldAdmits(event.id);
-  const left = (opts.door ? event.capacity : event.capacity - (event.holds ?? 0)) - sold;
+  const left = opts.door ? event.capacity - sold : seatsLeft(event, sold);
   if (priced.admits > left) {
     return {
       ok: false,

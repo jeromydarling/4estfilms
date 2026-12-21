@@ -1,7 +1,7 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
 import { getEvent, getOffered, getProducts, listEvents, soldAdmits } from '../../lib/boxoffice-db';
-import { SPONSOR, TOUR, money, showTime } from '../../lib/boxoffice';
+import { SPONSOR, TOUR, URGENCY_AT, money, seatsLeft, showTime } from '../../lib/boxoffice';
 
 export const prerender = false;
 
@@ -16,12 +16,13 @@ const [products, offered, sold] = await Promise.all([
 ]);
 
 // Holds come off what the web may sell; the door still has them.
-const left = event.capacity - (event.holds ?? 0) - sold;
+const left = seatsLeft(event, sold);
 // Capacity 0 means the house size is not confirmed yet — never sold out.
 const soldOut = event.capacity > 0 && left <= 0;
 const onSale = event.status === 'on_sale' && !soldOut;
-// Same reason as the index: `<=` in a JSX expression starts an element.
-const nearlyFull = left <= 25;
+// Worked out here rather than in the markup: a `<=` inside a JSX
+// expression is parsed as the start of an element.
+const showLeft = onSale && event.capacity > 0 && left <= URGENCY_AT;
 
 // Catalogue order, filtered to what this stop offers, priced with its
 // overrides. The page never sees a price the server did not choose.
@@ -55,6 +56,13 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
   {event.poster && (
     <img class="poster" src={event.poster} alt={`Key art for ${event.title}`}
          width="1200" height="630" loading="eager" />
+  )}
+
+  {showLeft && (
+    <p class="left" data-left>
+      <span class="left__n" data-leftn>{left}</span>
+      <span class="left__l" data-leftl>{left === 1 ? 'Ticket left' : 'Tickets left'}</span>
+    </p>
   )}
 
   {event.blurb && <p class="blurb">{event.blurb}</p>}
@@ -115,10 +123,6 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
     </div>
   ) : (
     <form class="shop" data-shop data-slug={event.slug}>
-      {nearlyFull && (
-        <p class="note">Only {left} {left === 1 ? 'seat' : 'seats'} left in this house.</p>
-      )}
-
       <h2>Tickets</h2>
       <div class="picks">
         {seats.map((p) => (
@@ -339,9 +343,18 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         const q = await res.json() as {
           ok?: boolean; error?: string; subtotal_cents?: number;
           discount_cents?: number; total_cents?: number; grand_total_cents?: number; admits?: number;
+          left?: number;
           sponsor?: { name: string; qty: number; seats: number; cents: number; city: string } | null;
         };
         if (mine !== quoteSeq) return;
+        // The server's count is the truth, and it moves while the page is
+        // open: somebody else buying changes the number on the screen.
+        if (typeof q.left === 'number' && q.left > 0) {
+          const n = document.querySelector('[data-leftn]');
+          const l = document.querySelector('[data-leftl]');
+          if (n) n.textContent = String(q.left);
+          if (l) l.textContent = q.left === 1 ? 'Ticket left' : 'Tickets left';
+        }
         if (!q.ok) {
           totalBox.hidden = true;
           go.disabled = true;
@@ -582,6 +595,22 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
 
 <style>
   .where { margin: 0 0 1.2rem; font-size: 1.05rem; }
+
+  /* The urgency counter: one number, as large as the page can carry it. */
+  .left {
+    display: flex; align-items: baseline; justify-content: center; gap: .9rem; flex-wrap: wrap;
+    margin: 0 0 1.4rem; padding: 1rem .8rem .9rem;
+    border: 1px solid var(--brass); border-radius: 4px; background: var(--ground-2);
+    text-align: center;
+  }
+  .left__n {
+    font-family: var(--display); font-size: clamp(3.4rem, 18vw, 5.6rem);
+    line-height: 1; color: var(--brass-lift);
+  }
+  .left__l {
+    font-family: var(--display); font-size: clamp(1.15rem, 5.5vw, 1.7rem);
+    letter-spacing: .08em; text-transform: uppercase; color: var(--parchment);
+  }
   .poster { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 4px; margin: 0 0 1.2rem; }
   .venue { margin: 0 0 1.6rem; }
   .venue__map { display: block; width: 100%; height: 320px; border: 0; border-radius: 4px; margin: 0 0 .8rem; }

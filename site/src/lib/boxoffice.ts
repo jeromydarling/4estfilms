@@ -86,6 +86,24 @@ export interface EventRow {
 }
 
 /**
+ * Seats the web may still sell: the house, less the seats held back for
+ * giveaways and the door, less what is sold.
+ *
+ * One definition because three pages show it — the stop, the leg page and the
+ * tour listing — and a number that differs between them is a customer asking
+ * why the page they clicked from said something else.
+ */
+export const seatsLeft = (e: Pick<EventRow, 'capacity' | 'holds'>, sold: number): number =>
+  e.capacity - (e.holds ?? 0) - sold;
+
+/**
+ * The big "N tickets left" appears once this few remain. Above it a number is
+ * information, not urgency — "540 tickets left" in a 670-seat house tells
+ * nobody to hurry — and a counter that shouts at everyone stops being believed.
+ */
+export const URGENCY_AT = 100;
+
+/**
  * Sponsor a Family.
  *
  * Seats bought for foster and adoptive families and handed to a local
