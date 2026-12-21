@@ -224,7 +224,19 @@ export interface PayoutLine {
  * one, the whole tour: the monthly cheque run.
  */
 export async function partnerPayouts(eventId?: number): Promise<PayoutLine[]> {
-  const sales = await salesByCode(eventId);
+  // Codes that pay nobody (cast, friends) stay off the list. Read tolerantly:
+  // if this runs before migration 0024 there is no such column and every code
+  // is a partner code, as it always was.
+  const unpaid = new Set<string>();
+  try {
+    const u = await env.DB
+      .prepare(`SELECT code FROM bo_promo_codes WHERE pays_partner = 0`)
+      .all<{ code: string }>();
+    for (const x of u.results ?? []) unpaid.add(x.code);
+  } catch {
+    /* column not there yet */
+  }
+  const sales = (await salesByCode(eventId)).filter((x) => !unpaid.has(x.code));
   const where = eventId ? `AND event_id = ?1` : '';
   const binds = eventId ? [eventId] : [];
   const r = await env.DB
