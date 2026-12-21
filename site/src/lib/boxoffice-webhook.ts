@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { getEventById, getOffered, getProducts, recordOrder } from './boxoffice-db';
 import {
-  TOUR, money, priceBasket, showTime, sponsorFamilies, sponsorTier, stripeKey, type BasketLine,
+  TOUR, VIP, money, priceBasket, showTime, sponsorFamilies, sponsorTier, stripeKey, type BasketLine,
 } from './boxoffice';
 import { confirmEmail, layout, newToken, send, SITE } from './email';
 import type { CheckoutSession } from './stripe';
@@ -159,6 +159,7 @@ export async function onBoxOffice(s: CheckoutSession): Promise<Response> {
         total,
         items: priced.lines.map((l) => `${l.qty} × ${l.name}${l.size ? ` (${l.size})` : ''}`),
         sponsor: sponsor && sponsorStop ? sponsorLine(sponsor.tier, sponsor.qty, sponsor.seats, sponsorStop.city) : null,
+        vip: priced.lines.some((l) => l.sku === 'vip'),
       });
     }
   } catch (err) {
@@ -240,10 +241,19 @@ export async function sendTickets(t: {
   items: string[];
   /** The Sponsor a Family thank-you, when there is one. */
   sponsor?: string | null;
+  /** VIP: early entry and the afterparty, when the order holds a VIP seat. */
+  vip?: boolean;
 }) {
   const hello = t.name ? `You’re in, ${t.name.split(' ')[0]}.` : 'You’re in.';
   const sponsorHtml = t.sponsor
     ? `<p style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #96001f;color:#f2ede3;">${t.sponsor} Thank you.</p>`
+    : '';
+
+  const vipHtml = t.vip
+    ? `<p style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #c9a24b;color:#f2ede3;">` +
+      `<strong>VIP.</strong> You’re ushered in before general doors and seated in the center block ` +
+      `(your seat cards carry your guests’ names). Red carpet photos are at the step-and-repeat. ` +
+      `${VIP.afterparty}</p>`
     : '';
 
   // One block per admission. The QR is served from our own domain rather than
@@ -283,6 +293,7 @@ export async function sendTickets(t: {
         (t.doors ? `<p style="margin:0 0 14px;color:#8b857a;">Doors ${t.doors}</p>` : '') +
         `<p style="margin:0 0 18px;color:#8b857a;">${t.items.join(' &middot; ')} — ${money(t.total)}</p>` +
         sponsorHtml +
+        vipHtml +
         tickets +
         `<p style="margin:0;color:#8b857a;">Show a code at the door, on your phone or printed. ` +
         `If your battery dies we can find you by name.</p>`,
@@ -293,6 +304,7 @@ export async function sendTickets(t: {
       (t.doors ? `Doors ${t.doors}\n` : '') +
       `\n${t.items.join(' · ')} — ${money(t.total)}\n\n` +
       (t.sponsor ? `${t.sponsor} Thank you.\n\n` : '') +
+      (t.vip ? `VIP: ushered in before general doors, center-block seats, red carpet photos. ${VIP.afterparty}\n\n` : '') +
       `Ticket codes:\n${t.codes.join('\n')}\n\n` +
       `Show a code at the door. If your battery dies we can find you by name.`,
     campaign: 'boxoffice-tickets',

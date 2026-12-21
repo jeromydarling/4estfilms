@@ -83,18 +83,72 @@ export interface EventRow {
   /** Sponsored seats the partner has placed, and the unclaimed ones let go at showtime. */
   sponsor_claimed: number;
   sponsor_released: number;
+  /** Seats VIP may take, sold or comped. 0 = this stop has no VIP. */
+  vip_cap: number;
+  /** After this moment unclaimed VIP seats go back to general admission. */
+  vip_release_at: string | null;
 }
 
 /**
  * Seats the web may still sell: the house, less the seats held back for
- * giveaways and the door, less what is sold.
+ * giveaways and the door, less what is sold, less the seats a Sponsor a
+ * Family purchase has already taken out of the room.
  *
- * One definition because three pages show it — the stop, the leg page and the
- * tour listing — and a number that differs between them is a customer asking
- * why the page they clicked from said something else.
+ * One definition because several pages show it — the stop, the leg page and
+ * the tour listing — and a number that differs between them is a customer
+ * asking why the page they clicked from said something else.
  */
-export const seatsLeft = (e: Pick<EventRow, 'capacity' | 'holds'>, sold: number): number =>
-  e.capacity - (e.holds ?? 0) - sold;
+export const seatsLeft = (
+  e: Pick<EventRow, 'capacity' | 'holds'>,
+  sold: number,
+  sponsored = 0
+): number => e.capacity - (e.holds ?? 0) - sold - sponsored;
+
+/** VIP is on sale: the stop has a VIP block and the release date has not passed. */
+export const vipOpen = (
+  e: Pick<EventRow, 'vip_cap' | 'vip_release_at'>,
+  now: number = Date.now()
+): boolean => (e.vip_cap ?? 0) > 0 && (!e.vip_release_at || now < Date.parse(e.vip_release_at));
+
+/**
+ * One pool, three questions.
+ *
+ * `left`     every seat the web may still sell, whatever kind
+ * `vipLeft`  VIP seats still available: unclaimed block seats, and no more
+ *            than the pool has
+ * `gaLeft`   general seats still available: the pool, less the VIP seats
+ *            still being kept for VIP — until the release date, when they
+ *            are simply part of the pool again
+ */
+export function seatPool(
+  e: Pick<EventRow, 'capacity' | 'holds' | 'vip_cap' | 'vip_release_at'>,
+  sold: number,
+  sponsored: number,
+  vipSold: number,
+  now: number = Date.now()
+): { left: number; vipLeft: number; gaLeft: number } {
+  const left = Math.max(0, seatsLeft(e, sold, sponsored));
+  const open = vipOpen(e, now);
+  const unclaimed = open ? Math.max(0, e.vip_cap - vipSold) : 0;
+  return { left, vipLeft: Math.min(unclaimed, left), gaLeft: Math.max(0, left - unclaimed) };
+}
+
+/**
+ * What a VIP ticket includes. The checkout card, the premiere page and the
+ * ticket email all read this, so they cannot promise different things.
+ */
+export const VIP = {
+  includes: [
+    'The best seats in the house — the center block around row D',
+    'Seat cards with your guests’ names',
+    'Ushered in before general doors',
+    'Step-and-repeat red carpet photos',
+    'The private VIP afterparty at Minervas, after the Q&A',
+  ],
+  /** Where and when the afterparty is, for the checkout card and the ticket email. */
+  afterparty:
+    'Afterparty: Minervas, 301 S Phillips Ave — across the street from the State Theatre. Roughly 8:15–9:30pm, cash bar.',
+} as const;
 
 /**
  * The big "N tickets left" appears once this few remain. Above it a number is

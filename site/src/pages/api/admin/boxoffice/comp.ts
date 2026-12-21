@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { isAdmin } from '../../../../lib/admin';
-import { getEvent, recordOrder } from '../../../../lib/boxoffice-db';
+import { getEvent, recordOrder, vipSold } from '../../../../lib/boxoffice-db';
 import { showTime } from '../../../../lib/boxoffice';
 import { sendTickets } from '../../../../lib/boxoffice-webhook';
 
@@ -32,9 +32,15 @@ export const POST: APIRoute = async ({ request, url }) => {
   const note = String(f.get('note') ?? '').trim().slice(0, 300) || null;
   if (!name) return back(`${to}&comp=name`);
 
+  // VIP comps count against the same block VIP sales do, so a comp cannot
+  // take seats the stop said VIP may not have. General comps stay the
+  // admin's call, as they always were.
+  const vip = String(f.get('tier') ?? '') === 'vip';
+  if (vip && (await vipSold(event.id)) + seats > (event.vip_cap ?? 0)) return back(`${to}&comp=vipcap`);
+
   const recorded = await recordOrder({
     event,
-    lines: [{ sku: 'ticket', qty: seats, size: null, name: 'Complimentary seat', unit_price_cents: 0, admits: 1, kind: 'ticket' }],
+    lines: [{ sku: vip ? 'vip' : 'ticket', qty: seats, size: null, name: vip ? 'Complimentary VIP seat' : 'Complimentary seat', unit_price_cents: 0, admits: 1, kind: 'ticket' }],
     subtotal_cents: 0,
     discount_cents: 0,
     total_cents: 0,
@@ -59,7 +65,8 @@ export const POST: APIRoute = async ({ request, url }) => {
         when: showTime(event.starts_at),
         doors: event.doors_at ? showTime(event.doors_at) : null,
         total: 0,
-        items: [`${seats} × Complimentary seat`],
+        vip,
+        items: [`${seats} × ${vip ? 'Complimentary VIP seat' : 'Complimentary seat'}`],
       });
     } catch (err) {
       console.error('COMP TICKET EMAIL FAILED', { order: recorded.orderId, err });

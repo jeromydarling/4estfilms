@@ -154,6 +154,21 @@ export const POST: APIRoute = async ({ request, url }) => {
   const row = await db.prepare(`SELECT id FROM bo_events WHERE slug = ?1`).bind(fields.slug).first<{ id: number }>();
   const eventId = row?.id;
 
+  // VIP block and its release date. Kept out of the big UPDATE above so an
+  // old form that does not post them cannot wipe a stop's VIP.
+  if (eventId && f.get('vip_cap') !== null) {
+    const vipCap = Math.max(0, Math.min(capacity, Math.floor(Number(f.get('vip_cap')) || 0)));
+    const rel = String(f.get('vip_release') ?? '').trim();
+    // The date is the start of that day in the stop's own time. Central for
+    // South Dakota; other stops can carry their own offset through starts_at.
+    const off = /([+-]\d\d:\d\d)$/.exec(fields.starts_at)?.[1] ?? '-06:00';
+    const releaseAt = /^\d{4}-\d\d-\d\d$/.test(rel) ? `${rel}T00:00:00${off}` : null;
+    await db
+      .prepare(`UPDATE bo_events SET vip_cap = ?1, vip_release_at = ?2 WHERE id = ?3`)
+      .bind(vipCap, releaseAt, eventId)
+      .run();
+  }
+
   // Which products this stop offers, and what it charges for them. Rewritten
   // wholesale rather than diffed: the form always posts the complete picture,
   // and a partial update is how a stop ends up selling something it stopped

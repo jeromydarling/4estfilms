@@ -48,6 +48,7 @@ const q = Astro.url.searchParams;
 const flash = [
   q.get('comp') === 'done' && 'Comps issued.',
   q.get('comp') === 'noemail' && 'Comps issued, but the email failed — send the codes by hand.',
+  q.get('comp') === 'vipcap' && 'Not issued: that would take VIP past this stop’s VIP seats.',
   q.get('comp') === 'name' && 'A comp needs a name for will-call.',
   q.get('invoice') === 'created' && 'Invoice created; the seats are held.',
   q.get('invoice') === 'paid' && 'Invoice paid; tickets minted and sent.',
@@ -390,6 +391,8 @@ const poolUnplaced = totals.sponsored_seats - totals.sponsor_claimed - totals.sp
   <form class="row" method="post" action="/api/admin/boxoffice/comp">
     <input type="hidden" name="slug" value={event.slug} />
     <label><span class="label">Seats</span><input name="seats" type="number" min="1" max="100" value="2" required /></label>
+    <label><span class="label">Kind</span>
+      <select name="tier"><option value="ga">General</option><option value="vip">VIP</option></select></label>
     <label><span class="label">Name (for will-call)</span><input name="name" required /></label>
     <label><span class="label">Email (sends the tickets)</span><input name="email" type="email" /></label>
     <label class="grow"><span class="label">Why</span><input name="note" placeholder="pastor and family" /></label>
