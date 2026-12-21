@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { canDoor } from '../../../../lib/door';
-import { getEvent, getOffered, getProducts, soldAdmits } from '../../../../lib/boxoffice-db';
+import { getEvent, getOffered, getProducts, soldAdmits, sponsoredHeld } from '../../../../lib/boxoffice-db';
 
 export const prerender = false;
 
@@ -47,7 +47,9 @@ export const GET: APIRoute = async ({ request, url }) => {
       .all<Record<string, unknown>>(),
     getProducts(),
     getOffered(event.id),
-    soldAdmits(event.id),
+    // Seats spoken for: tickets sold plus sponsored seats families will sit in.
+    // The door counts its remaining seats from this, so it cannot sell them twice.
+    Promise.all([soldAdmits(event.id), sponsoredHeld(event)]).then(([a, b]) => a + b),
   ]);
 
   // The catalogue as this stop sells it, with its overrides already applied,

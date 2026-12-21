@@ -42,6 +42,8 @@ export const POST: APIRoute = async ({ request }) => {
     grand_total_cents: q.grand_total_cents,
     admits: q.priced.admits,
     left: q.left,
+    ga_left: q.gaLeft,
+    vip_left: q.vipLeft,
     promo: q.promo ? { code: q.promo.code, partner: q.promo.partner } : null,
     sponsor: q.sponsor
       ? {

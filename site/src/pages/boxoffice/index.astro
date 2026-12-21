@@ -1,16 +1,15 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
-import { listEvents, soldAdmits } from '../../lib/boxoffice-db';
-import { TOUR, URGENCY_AT, seatsLeft, showTime } from '../../lib/boxoffice';
+import { listEvents, poolFor } from '../../lib/boxoffice-db';
+import { TOUR, URGENCY_AT, showTime } from '../../lib/boxoffice';
 
 export const prerender = false;
 
 const events = await listEvents(['on_sale', 'closed', 'announced']);
 const rows = await Promise.all(
   events.map(async (e) => {
-    const sold = await soldAdmits(e.id);
     // Held seats are not for the web; the same sum as every other page.
-    const left = seatsLeft(e, sold);
+    const { sold, left } = await poolFor(e);
     const soldOut = left <= 0;
     // Worked out here rather than in the markup: a `<=` inside a JSX
     // expression is parsed as the start of an element.

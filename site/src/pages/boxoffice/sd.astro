@@ -1,7 +1,7 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
-import { listEvents, soldAdmits } from '../../lib/boxoffice-db';
-import { TOUR, URGENCY_AT, seatsLeft, showTime } from '../../lib/boxoffice';
+import { listEvents, poolFor } from '../../lib/boxoffice-db';
+import { TOUR, URGENCY_AT, showTime, vipOpen } from '../../lib/boxoffice';
 
 export const prerender = false;
 
@@ -13,10 +13,9 @@ const events = await listEvents(['announced', 'on_sale', 'closed']);
 const nights = events.filter((e) => e.slug.startsWith('sioux-falls-state'));
 const rows = await Promise.all(
   nights.map(async (e) => {
-    const sold = await soldAdmits(e.id);
-    // Holds come off what the web may sell — the same sum as the night's own
-    // page, so the two can never disagree about how many are left.
-    const left = seatsLeft(e, sold);
+    // Holds, sponsored seats and VIP all come off the one pool — the same sum
+    // as the night's own page, so the two can never disagree.
+    const { left, vipLeft } = await poolFor(e);
     const live = e.status === 'on_sale' && left > 0;
     // Worked out here rather than in the markup: a `<=` inside a JSX
     // expression is parsed as the start of an element.
@@ -26,8 +25,8 @@ const rows = await Promise.all(
         ? { label: 'Not on sale', cls: 'tag' }
         : left <= 0
           ? { label: 'Sold out', cls: 'tag tag--out' }
-          : { label: 'Tickets — $20', cls: 'tag tag--go' };
-    return { e, tag, urgent, left };
+          : { label: vipOpen(e) && vipLeft > 0 ? 'Tickets — $20 · VIP $35' : 'Tickets — $20', cls: 'tag tag--go' };
+    return { e, tag, urgent, left, vip: vipOpen(e) && vipLeft > 0 };
   })
 );
 ---
@@ -58,7 +57,12 @@ const rows = await Promise.all(
       <div><dt>Director</dt><dd>Joseph Bezenek <span class="dim">— Sioux Falls native</span></dd></div>
       <div><dt>Starring</dt><dd>Jeromy Darling, Wyatt Darling, Brittany Benjamin, and more</dd></div>
     </dl>
-    <p class="dim">Two nights, Monday and Tuesday. Tickets are $20.</p>
+    <p class="dim">
+      Two nights, Monday and Tuesday. Tickets are $20.{rows.some((r) => r.vip) && (
+        <> VIP is $35 — the best seats in the house, red carpet photos, and the private
+        afterparty at Minervas across the street.</>
+      )}
+    </p>
     <ul class="days">
       {rows.map(({ e, tag, urgent, left }) => (
         <li class="day">

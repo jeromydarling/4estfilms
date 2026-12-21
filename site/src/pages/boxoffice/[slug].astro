@@ -1,7 +1,7 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
-import { getEvent, getOffered, getProducts, listEvents, soldAdmits } from '../../lib/boxoffice-db';
-import { SPONSOR, TOUR, URGENCY_AT, money, seatsLeft, showTime } from '../../lib/boxoffice';
+import { getEvent, getOffered, getProducts, listEvents, poolFor } from '../../lib/boxoffice-db';
+import { SPONSOR, TOUR, URGENCY_AT, VIP, money, showTime, vipOpen } from '../../lib/boxoffice';
 
 export const prerender = false;
 
@@ -9,14 +9,15 @@ const { slug } = Astro.params;
 const event = await getEvent(String(slug ?? ''));
 if (!event) return new Response('Not found', { status: 404 });
 
-const [products, offered, sold] = await Promise.all([
+const [products, offered, pool] = await Promise.all([
   getProducts(),
   getOffered(event.id),
-  soldAdmits(event.id),
+  poolFor(event),
 ]);
 
-// Holds come off what the web may sell; the door still has them.
-const left = seatsLeft(event, sold);
+// Holds, sponsored seats and VIP all come off one pool; the door still has
+// the holds. `left` is every seat the web can still sell, whatever kind.
+const left = pool.left;
 // Capacity 0 means the house size is not confirmed yet — never sold out.
 const soldOut = event.capacity > 0 && left <= 0;
 const onSale = event.status === 'on_sale' && !soldOut;
@@ -31,7 +32,10 @@ const items = [...products.values()]
   .map((p) => ({ ...p, price_cents: offered.get(p.sku) ?? p.price_cents }))
   .sort((a, b) => a.sort - b.sort);
 
-const seats = items.filter((p) => p.kind !== 'merch');
+// VIP only while its block is open; a seat type with none left shows as gone
+// rather than vanishing, so nobody wonders where it went.
+const seats = items.filter((p) => p.kind !== 'merch' && (p.sku !== 'vip' || vipOpen(event)));
+const gone = (sku: string) => (sku === 'vip' ? pool.vipLeft <= 0 : pool.gaLeft <= 0) && event.capacity > 0;
 const addons = items.filter((p) => p.kind === 'merch');
 const city = `${event.city}${event.region ? `, ${event.region}` : ''}`;
 
@@ -126,15 +130,24 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
       <h2>Tickets</h2>
       <div class="picks">
         {seats.map((p) => (
-          <label class="pick" data-sku={p.sku} data-price={p.price_cents}
+          <label class={`pick${p.sku === 'vip' ? ' pick--vip' : ''}`} data-sku={p.sku} data-price={p.price_cents}
                  data-admits={p.admits} data-size={p.needs_size}>
             <span class="pick__head">
               <span class="pick__name">{p.name}</span>
               <span class="pick__price">{money(p.price_cents)}</span>
             </span>
-            {p.blurb && <span class="pick__blurb dim">{p.blurb}</span>}
+            {p.blurb && p.sku !== 'vip' && <span class="pick__blurb dim">{p.blurb}</span>}
+            {p.sku === 'vip' && (
+              <>
+                <ul class="pick__incl">
+                  {VIP.includes.map((line) => <li>{line}</li>)}
+                </ul>
+                <span class="pick__blurb dim">{VIP.afterparty}</span>
+              </>
+            )}
             {p.admits > 1 && <span class="pick__admits">Admits {p.admits}</span>}
-            <span class="pick__qty">
+            {gone(p.sku) && <span class="pick__admits pick__gone">Sold out</span>}
+            <span class="pick__qty" hidden={gone(p.sku)}>
               <button type="button" class="step" data-step="-1" aria-label={`One fewer ${p.name}`}>−</button>
               <output data-qty>0</output>
               <button type="button" class="step" data-step="1" aria-label={`One more ${p.name}`}>+</button>
@@ -641,6 +654,14 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
   .pick__name { font-family: var(--display); font-size: 1.08rem; }
   .pick__price { font-family: var(--mono); font-size: .95rem; color: var(--brass-lift); white-space: nowrap; }
   .pick__blurb { font-size: .92rem; }
+  .pick__incl {
+    margin: .15rem 0 .1rem; padding-left: 1.1rem; font-size: .92rem;
+    color: var(--parchment);
+  }
+  .pick__incl li { margin: .15rem 0; }
+  .pick--vip { border-left: 3px solid var(--brass); }
+  .pick__qty[hidden] { display: none; }
+  .pick__gone { color: var(--brass-lift); }
   .pick__admits {
     font-family: var(--mono); font-size: .58rem; letter-spacing: .16em;
     text-transform: uppercase; color: var(--warm);

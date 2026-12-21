@@ -3,7 +3,8 @@ import {
   SPONSOR,
   newTicketCode,
   parseConsumes,
-  seatsLeft,
+  seatPool,
+  vipOpen,
   priceBasket,
   sponsorTier,
   type BasketLine,
@@ -99,6 +100,38 @@ export async function sponsoredSeats(eventId: number): Promise<number> {
   return r?.n ?? 0;
 }
 
+/**
+ * Sponsored seats that are still spoken for at the door: paid for, not yet
+ * released to the general audience at showtime. Families sit in them without
+ * a ticket, so the door must not sell them a second time.
+ */
+export async function sponsoredHeld(event: EventRow): Promise<number> {
+  return Math.max(0, (await sponsoredSeats(event.id)) - (event.sponsor_released ?? 0));
+}
+
+/** VIP seats taken, sold or comped, from live tickets: a refund hands the seat back. */
+export async function vipSold(eventId: number): Promise<number> {
+  const r = await db()
+    .prepare(`SELECT COUNT(*) AS n FROM bo_tickets WHERE event_id = ?1 AND tier = 'vip' AND void_at IS NULL`)
+    .bind(eventId)
+    .first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+/**
+ * The web's seats for a stop, in one place so every page and the checkout
+ * read the same arithmetic: sold tickets, sponsored seats and VIP all come
+ * out of the one pool.
+ */
+export async function poolFor(event: EventRow) {
+  const [sold, sponsored, vip] = await Promise.all([
+    soldAdmits(event.id),
+    sponsoredSeats(event.id),
+    vipSold(event.id),
+  ]);
+  return { sold, sponsored, vipSold: vip, ...seatPool(event, sold, sponsored, vip) };
+}
+
 /** What the browser says about sponsoring: a tier, how many, and which stop. */
 export interface SponsorPick {
   tier?: string | null;
@@ -126,7 +159,9 @@ export interface SponsorQuote {
  */
 export async function sponsorQuote(
   pick: SponsorPick | null | undefined,
-  here: EventRow
+  here: EventRow,
+  /** General seats the same basket takes at `here`, so the two cannot both claim the last seat. */
+  generalTaken = 0
 ): Promise<{ ok: true; sponsor: SponsorQuote | null } | { ok: false; error: string }> {
   if (!pick || !pick.tier || pick.tier === 'none') return { ok: true, sponsor: null };
 
@@ -145,7 +180,14 @@ export async function sponsorQuote(
   }
 
   const seats = tier.seats * qty;
-  const open = SPONSOR.capPerStop - (await sponsoredSeats(stop.id));
+  // Sponsored seats are general seating in the same house, so they come out
+  // of the same pool at payment. Where the house size isn't confirmed
+  // (capacity 0) there is no pool to measure against, only the stop's cap.
+  let open = SPONSOR.capPerStop - (await sponsoredSeats(stop.id));
+  if (stop.capacity > 0) {
+    const pool = await poolFor(stop);
+    open = Math.min(open, pool.gaLeft - (stop.id === here.id ? generalTaken : 0));
+  }
   if (seats > open) {
     return {
       ok: false,
@@ -279,6 +321,9 @@ export async function recordOrder(input: RecordOrderInput): Promise<RecordedOrde
   const admits = input.lines.reduce((n, l) => n + l.admits * l.qty, 0);
   const supplied = input.ticket_codes ?? [];
   const codes = Array.from({ length: admits }, (_, i) => supplied[i] ?? newTicketCode());
+  // One tier per ticket, in the order the lines were written, so the door can
+  // tell the usher who goes in early.
+  const tiers = input.lines.flatMap((l) => Array<string>(l.admits * l.qty).fill(l.sku === 'vip' ? 'vip' : 'ga'));
 
   const sized = await sizedSkus();
   const products = await getProducts();
@@ -364,10 +409,13 @@ export async function recordOrder(input: RecordOrderInput): Promise<RecordedOrde
     stmts.push(
       d
         .prepare(
-          `INSERT INTO bo_tickets (code, order_id, event_id, label, seq)
-           VALUES (?2, ${orderIdSql}, ?3, ?4, ?5)`
+          `INSERT INTO bo_tickets (code, order_id, event_id, label, seq, tier)
+           VALUES (?2, ${orderIdSql}, ?3, ?4, ?5, ?6)`
         )
-        .bind(key.val, code, input.event.id, input.buyer_name ?? null, i + 1)
+        .bind(key.val, code, input.event.id,
+          // A VIP ticket says so on the door's list, so the usher sees it.
+          tiers[i] === 'vip' ? `VIP — ${input.buyer_name ?? 'guest'}` : (input.buyer_name ?? null),
+          i + 1, tiers[i] ?? 'ga')
     );
   });
 
@@ -401,6 +449,9 @@ export type Quote =
       promo: PromoRow | null;
       sold: number;
       left: number;
+      /** General and VIP seats still available, for the page to say which is gone. */
+      gaLeft: number;
+      vipLeft: number;
       /** Sponsor a Family, if chosen. Outside the promo: codes discount seats, not sponsorships. */
       sponsor: SponsorQuote | null;
       /** Tickets after the code, plus the sponsorship. What the card is charged. */
@@ -425,8 +476,33 @@ export async function quote(
 
   // Holds come off what the web may sell. The door is the house's own hand
   // and sells into them — that is what they are held for.
-  const sold = await soldAdmits(event.id);
-  const left = opts.door ? event.capacity - sold : seatsLeft(event, sold);
+  //
+  // On the web every kind of seat draws from the one pool: general, VIP and
+  // sponsored. VIP also has its own block, kept back until the release date.
+  const vipQty = priced.lines.filter((l) => l.sku === 'vip').reduce((n, l) => n + l.qty * l.admits, 0);
+  const generalQty = priced.admits - vipQty;
+  let sold: number;
+  let left: number;
+  let gaLeft: number;
+  let vipLeft: number;
+  if (opts.door) {
+    sold = await soldAdmits(event.id);
+    left = event.capacity - sold - (await sponsoredHeld(event));
+    gaLeft = left;
+    vipLeft = 0;
+  } else {
+    const pool = await poolFor(event);
+    ({ sold, left, gaLeft, vipLeft } = pool);
+  }
+
+  // VIP is sold on the web and by the comp form, where its block and release
+  // date are enforced. The door sells general seats into the holds.
+  if (vipQty > 0 && opts.door) {
+    return { ok: false, error: 'VIP is sold online, not at the door.', left };
+  }
+  if (vipQty > 0 && !vipOpen(event)) {
+    return { ok: false, error: 'VIP seats are no longer on sale.', left };
+  }
   if (priced.admits > left) {
     return {
       ok: false,
@@ -438,8 +514,28 @@ export async function quote(
       left,
     };
   }
+  if (vipQty > vipLeft) {
+    return {
+      ok: false,
+      error:
+        vipLeft <= 0
+          ? 'VIP is sold out.'
+          : `Only ${vipLeft} VIP ${vipLeft === 1 ? 'seat is' : 'seats are'} left.`,
+      left,
+    };
+  }
+  if (generalQty > gaLeft) {
+    return {
+      ok: false,
+      error:
+        gaLeft <= 0
+          ? 'General admission is sold out.'
+          : `Only ${gaLeft} general ${gaLeft === 1 ? 'seat is' : 'seats are'} left.`,
+      left,
+    };
+  }
 
-  const sp = await sponsorQuote(opts.sponsor, event);
+  const sp = await sponsorQuote(opts.sponsor, event, generalQty);
   if (!sp.ok) return { ok: false, error: sp.error };
 
   return {
@@ -448,6 +544,8 @@ export async function quote(
     promo,
     sold,
     left,
+    gaLeft,
+    vipLeft,
     sponsor: sp.sponsor,
     grand_total_cents: priced.total_cents + (sp.sponsor?.cents ?? 0),
   };
