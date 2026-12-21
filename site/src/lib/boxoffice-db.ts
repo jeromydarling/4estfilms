@@ -100,6 +100,15 @@ export async function sponsoredSeats(eventId: number): Promise<number> {
   return r?.n ?? 0;
 }
 
+/**
+ * Sponsored seats that are still spoken for at the door: paid for, not yet
+ * released to the general audience at showtime. Families sit in them without
+ * a ticket, so the door must not sell them a second time.
+ */
+export async function sponsoredHeld(event: EventRow): Promise<number> {
+  return Math.max(0, (await sponsoredSeats(event.id)) - (event.sponsor_released ?? 0));
+}
+
 /** VIP seats taken, sold or comped, from live tickets: a refund hands the seat back. */
 export async function vipSold(eventId: number): Promise<number> {
   const r = await db()
@@ -478,7 +487,7 @@ export async function quote(
   let vipLeft: number;
   if (opts.door) {
     sold = await soldAdmits(event.id);
-    left = event.capacity - sold;
+    left = event.capacity - sold - (await sponsoredHeld(event));
     gaLeft = left;
     vipLeft = 0;
   } else {
@@ -486,7 +495,12 @@ export async function quote(
     ({ sold, left, gaLeft, vipLeft } = pool);
   }
 
-  if (vipQty > 0 && !opts.door && !vipOpen(event)) {
+  // VIP is sold on the web and by the comp form, where its block and release
+  // date are enforced. The door sells general seats into the holds.
+  if (vipQty > 0 && opts.door) {
+    return { ok: false, error: 'VIP is sold online, not at the door.', left };
+  }
+  if (vipQty > 0 && !vipOpen(event)) {
     return { ok: false, error: 'VIP seats are no longer on sale.', left };
   }
   if (priced.admits > left) {
@@ -500,7 +514,7 @@ export async function quote(
       left,
     };
   }
-  if (vipQty > vipLeft && !opts.door) {
+  if (vipQty > vipLeft) {
     return {
       ok: false,
       error:

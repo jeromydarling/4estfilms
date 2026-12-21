@@ -15,7 +15,7 @@ const rows = await Promise.all(
   nights.map(async (e) => {
     // Holds, sponsored seats and VIP all come off the one pool — the same sum
     // as the night's own page, so the two can never disagree.
-    const { left } = await poolFor(e);
+    const { left, vipLeft } = await poolFor(e);
     const live = e.status === 'on_sale' && left > 0;
     // Worked out here rather than in the markup: a `<=` inside a JSX
     // expression is parsed as the start of an element.
@@ -25,8 +25,8 @@ const rows = await Promise.all(
         ? { label: 'Not on sale', cls: 'tag' }
         : left <= 0
           ? { label: 'Sold out', cls: 'tag tag--out' }
-          : { label: vipOpen(e) ? 'Tickets — $20 · VIP $35' : 'Tickets — $20', cls: 'tag tag--go' };
-    return { e, tag, urgent, left };
+          : { label: vipOpen(e) && vipLeft > 0 ? 'Tickets — $20 · VIP $35' : 'Tickets — $20', cls: 'tag tag--go' };
+    return { e, tag, urgent, left, vip: vipOpen(e) && vipLeft > 0 };
   })
 );
 ---
@@ -58,7 +58,7 @@ const rows = await Promise.all(
       <div><dt>Starring</dt><dd>Jeromy Darling, Wyatt Darling, Brittany Benjamin, and more</dd></div>
     </dl>
     <p class="dim">
-      Two nights, Monday and Tuesday. Tickets are $20.{rows.some((r) => vipOpen(r.e)) && (
+      Two nights, Monday and Tuesday. Tickets are $20.{rows.some((r) => r.vip) && (
         <> VIP is $35 — the best seats in the house, red carpet photos, and the private
         afterparty at Minervas across the street.</>
       )}

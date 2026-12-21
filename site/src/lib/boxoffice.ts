@@ -341,12 +341,16 @@ export function priceBasket(
 
   if (!lines.length) return fail('Nothing selected.');
 
+  // A code discounts what the partner sent people to buy. VIP has its own
+  // price and its own cost (the afterparty), so it stays at $35 whatever code
+  // is in the basket.
+  const discountable = lines.filter((l) => l.sku !== 'vip').reduce((n, l) => n + l.unit_price_cents * l.qty, 0);
   let discount = 0;
   if (promo && promo.kind === 'percent' && promo.value > 0) {
     // Floor, so rounding never invents money the card did not take.
-    discount = Math.floor((subtotal * Math.min(promo.value, 100)) / 100);
+    discount = Math.floor((discountable * Math.min(promo.value, 100)) / 100);
   } else if (promo && promo.kind === 'fixed' && promo.value > 0) {
-    discount = Math.min(promo.value, subtotal);
+    discount = Math.min(promo.value, discountable);
   }
 
   return {

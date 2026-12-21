@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { canDoor } from '../../../../lib/door';
-import { getEvent, getOffered, getProducts, recordOrder, soldAdmits } from '../../../../lib/boxoffice-db';
+import { getEvent, getOffered, getProducts, recordOrder, soldAdmits, sponsoredHeld } from '../../../../lib/boxoffice-db';
 import { priceBasket, type BasketLine } from '../../../../lib/boxoffice';
 
 export const prerender = false;
@@ -124,7 +124,7 @@ export const POST: APIRoute = async ({ request, url }) => {
         // the money is in the cash box and the person is in the building.
         // Overselling is reported, not undone.
         const sold = await soldAdmits(event.id);
-        const over = sold + priced.admits > event.capacity;
+        const over = sold + (await sponsoredHeld(event)) + priced.admits > event.capacity;
 
         const rec = await recordOrder({
           event,
