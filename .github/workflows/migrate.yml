@@ -324,6 +324,40 @@ jobs:
             d1 execute 4estfilms-db --${{ inputs.target }}
             --file migrations/0023_boxoffice_vip_sioux_falls.sql
 
+      # ALTER-based, so the CAST10 row lives in its own file (0025) and a
+      # re-run of the ALTER cannot stop it landing.
+      - name: Apply 0024 — promo code expiry and pays_partner
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --file migrations/0024_boxoffice_promo_expiry.sql
+
+      - name: Confirm 0024 — expiry and pays_partner on bo_promo_codes
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --command "SELECT name FROM pragma_table_info('bo_promo_codes')
+            WHERE name IN ('expires_at', 'pays_partner')"
+
+      - name: Apply 0025 — CAST10
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --file migrations/0025_boxoffice_cast10.sql
+
       - name: Confirm schema
         uses: cloudflare/wrangler-action@v3
         with:

@@ -71,7 +71,7 @@ const bySlug = new Map(events.map((e) => [e.id, e]));
               <td>{String(c.partner)}</td>
               <td>{ev ? `${ev.city}` : 'any'}</td>
               <td>{c.kind === 'percent' ? `${c.value}%`
-                  : c.kind === 'fixed' ? money(Number(c.value)) : '—'}</td>
+                  : c.kind === 'fixed' ? money(Number(c.value)) : '—'}{c.expires_at ? ` · ends ${String(c.expires_at).slice(0, 10)}` : ''}</td>
               <td class="right num">{String(c.uses)}{c.max_uses ? ` / ${c.max_uses}` : ''}</td>
               <td class="right num">{s?.orders ?? 0}</td>
               <td class="right num">{s?.seats ?? 0}</td>
