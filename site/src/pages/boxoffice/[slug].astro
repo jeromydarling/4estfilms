@@ -1,7 +1,7 @@
 ---
 import BoxOffice from '../../layouts/BoxOffice.astro';
 import { getEvent, getOffered, getProducts, listEvents, poolFor } from '../../lib/boxoffice-db';
-import { OFFERING, SPONSOR, TOUR, URGENCY_AT, VIP, money, showTime, vipOpen } from '../../lib/boxoffice';
+import { GROUP_CONTACT, OFFERING, ORDER_MAX, SPONSOR, TOUR, URGENCY_AT, VIP, money, showTime, vipOpen } from '../../lib/boxoffice';
 
 export const prerender = false;
 
@@ -134,7 +134,8 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
     </>
   ) : (
     <form class="shop" data-shop data-slug={event.slug}
-          data-vipmax={vipOpen(event) ? pool.vipLeft : 0} data-genmax={pool.gaLeft}>
+          data-vipmax={vipOpen(event) ? pool.vipLeft : 0} data-genmax={pool.gaLeft}
+          data-ordermax={ORDER_MAX} data-contact={GROUP_CONTACT}>
       <h2>Tickets</h2>
       <div class="picks">
         {seats.map((p) => (
@@ -157,7 +158,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
             {gone(p.sku) && <span class="pick__admits pick__gone">Sold out</span>}
             <span class="pick__qty" hidden={gone(p.sku)}>
               <button type="button" class="step" data-step="-1" aria-label={`One fewer ${p.name}`}>−</button>
-              <output data-qty>0</output>
+              <input data-qty type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="0" aria-label={`How many ${p.name}`} />
               <button type="button" class="step" data-step="1" aria-label={`One more ${p.name}`}>+</button>
             </span>
             <span class="pick__cap" data-cap hidden aria-live="polite"></span>
@@ -188,9 +189,10 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
                 </span>
                 <span class="pick__qty">
                   <button type="button" class="step" data-step="-1" aria-label={`One fewer ${p.name}`}>−</button>
-                  <output data-qty>0</output>
+                  <input data-qty type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="0" aria-label={`How many ${p.name}`} />
                   <button type="button" class="step" data-step="1" aria-label={`One more ${p.name}`}>+</button>
                 </span>
+                <span class="pick__cap" data-cap hidden aria-live="polite"></span>
                 {!!p.needs_size && (
                   <span class="pick__size" hidden>
                     <span class="fine">Shirt size</span>
@@ -289,6 +291,10 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         <div class="total__row total__row--due"><span>Total</span><span data-due>$0</span></div>
         <p class="fine" data-seats></p>
       </div>
+      <p class="fine group" data-group hidden>
+        Bringing a big group? Write to <a href={`mailto:${GROUP_CONTACT}`}>{GROUP_CONTACT}</a> —
+        we can help with seating together and, for an organization, an invoice.
+      </p>
 
       <label class="opt">
         <input type="checkbox" name="subscribe" checked />
@@ -429,7 +435,11 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         go.disabled = false;
         go.textContent = `Pay ${money(due)}`;
       } catch {
-        msg.textContent = 'Network trouble. Try again.';
+        // Whatever total was showing is no longer known to be right.
+        if (mine !== quoteSeq) return;
+        totalBox.hidden = true;
+        go.disabled = true;
+        msg.textContent = 'We couldn’t reach the box office to price this. Check your connection — we’ll try again when you change anything.';
         msg.dataset.state = 'err';
       }
     }
@@ -451,22 +461,49 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         .reduce((n, p) => n + (state.get(p.dataset.sku!)?.qty ?? 0) * admitsOf(p), 0);
     const kindName = (k: 'vip' | 'general') => (k === 'vip' ? 'VIP' : 'general');
 
+    const ORDER_MAX = Number(form.dataset.ordermax ?? 200);
+    const CONTACT = form.dataset.contact ?? '';
+    const qtyIn = (p: HTMLElement) => p.querySelector<HTMLInputElement>('[data-qty]')!;
+    const qtyOf = (p: HTMLElement) => state.get(p.dataset.sku!)?.qty ?? 0;
+    /** The most of this item the buyer can choose right now. */
+    function maxFor(p: HTMLElement): number {
+      let m = ORDER_MAX;
+      if (p.dataset.kind) {
+        const k = kindOf(p);
+        const rest = usedBy(k) - qtyOf(p) * admitsOf(p);
+        m = Math.min(m, Math.floor((limit[k] - rest) / admitsOf(p)));
+      }
+      return Math.max(0, m);
+    }
+    /** Why the number stopped, in words a buyer can act on. */
+    function whyCapped(p: HTMLElement): string {
+      if (p.dataset.kind) {
+        const k = kindOf(p);
+        const rest = usedBy(k) - qtyOf(p) * admitsOf(p);
+        if (Math.floor((limit[k] - rest) / admitsOf(p)) < ORDER_MAX) {
+          return `That’s every ${kindName(k)} seat left${k === 'vip' ? ' for this night' : ''}.`;
+        }
+      }
+      return `That’s the most we can take in one order (${ORDER_MAX}). For more, write to ${CONTACT}.`;
+    }
+    // A note that says what a typed number was changed to, until they act again.
+    const typedNote = new WeakMap<HTMLElement, string>();
+
     /** Brings every stepper and note in line with the limits. */
     function paintLimits() {
-      for (const p of seatPicks) {
-        const k = kindOf(p);
-        const room = limit[k] - usedBy(k);
-        const plus = p.querySelector<HTMLButtonElement>('[data-step="1"]')!;
-        const cap = p.querySelector<HTMLElement>('[data-cap]')!;
-        const full = room < admitsOf(p);
-        plus.disabled = full;
-        const mine = state.get(p.dataset.sku!)?.qty ?? 0;
-        // Said only once it is true, and only where the buyer is looking.
-        cap.hidden = !(full && mine > 0);
-        cap.textContent = full && mine > 0
-          ? `That’s every ${kindName(k)} seat left${k === 'vip' ? ` for this night` : ''}.`
-          : '';
+      for (const p of picks) {
+        const m = maxFor(p);
+        const q = qtyOf(p);
+        const plus = p.querySelector<HTMLButtonElement>('[data-step="1"]');
+        const cap = p.querySelector<HTMLElement>('[data-cap]');
+        if (plus) plus.disabled = q >= m;
+        if (!cap) continue;
+        const note = typedNote.get(p) ?? (q > 0 && q >= m ? whyCapped(p) : '');
+        cap.textContent = note;
+        cap.hidden = !note;
       }
+      const seatsChosen = seatPicks.reduce((n, p) => n + qtyOf(p) * admitsOf(p), 0);
+      form.querySelector<HTMLElement>('[data-group]')!.hidden = seatsChosen < 20;
     }
 
     /** A sale elsewhere can shrink a limit under what is already chosen. */
@@ -477,19 +514,51 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
           if (kindOf(p) !== k) continue;
           const s = state.get(p.dataset.sku!)!;
           while (s.qty > 0 && usedBy(k) > limit[k]) { s.qty -= 1; moved = true; }
-          const out = p.querySelector<HTMLOutputElement>('[data-qty]')!;
-          out.textContent = String(s.qty);
+          qtyIn(p).value = String(s.qty);
           p.classList.toggle('pick--on', s.qty > 0);
         }
       }
       return moved;
     }
 
+    /** One way in for the buttons and for typing: clamp, say why, repaint. */
+    function applyQty(p: HTMLElement, want: number, typed: boolean) {
+      const s = state.get(p.dataset.sku!)!;
+      const m = maxFor(p);
+      const n = Math.max(0, Math.min(Number.isFinite(want) ? Math.floor(want) : 0, m));
+      if (typed && want > m) {
+        typedNote.set(p, m === 0
+          ? 'None left to add.'
+          : `Only ${m} available — we’ve set it to ${m}.${m >= ORDER_MAX ? ` For more, write to ${CONTACT}.` : ''}`);
+      } else {
+        typedNote.delete(p);
+      }
+      s.qty = n;
+      qtyIn(p).value = String(n);
+      p.classList.toggle('pick--on', n > 0);
+      const sizeBox = p.querySelector<HTMLElement>('.pick__size');
+      if (sizeBox) sizeBox.hidden = n === 0;
+      if (n === 0) {
+        s.size = null;
+        p.querySelectorAll('.size').forEach((b) => b.classList.remove('size--on'));
+      }
+      paintLimits();
+      refresh();
+    }
+
     for (const el of picks) {
       const sku = el.dataset.sku!;
-      const out = el.querySelector<HTMLOutputElement>('[data-qty]')!;
-      const sizeBox = el.querySelector<HTMLElement>('.pick__size');
       state.set(sku, { qty: 0, size: null });
+
+      // Typing a quantity: digits only while typing, applied when they leave
+      // the box or press Enter (which must not submit the form).
+      const box = qtyIn(el);
+      box.addEventListener('input', () => { box.value = box.value.replace(/\D/g, '').slice(0, 4); });
+      box.addEventListener('change', () => applyQty(el, Number(box.value || 0), true));
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); applyQty(el, Number(box.value || 0), true); }
+      });
+      box.addEventListener('focus', () => box.select());
 
       el.addEventListener('click', (e) => {
         const t = e.target as HTMLElement;
@@ -497,23 +566,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         const step = t.closest<HTMLElement>('[data-step]');
         if (step) {
           e.preventDefault();
-          const s = state.get(sku)!;
-          const delta = Number(step.dataset.step);
-          // Seats stop at what is left; everything else at the server's 50.
-          if (delta > 0 && el.dataset.kind) {
-            const k = kindOf(el);
-            if (limit[k] - usedBy(k) < admitsOf(el)) { paintLimits(); return; }
-          }
-          s.qty = Math.max(0, Math.min(50, s.qty + delta));
-          out.textContent = String(s.qty);
-          el.classList.toggle('pick--on', s.qty > 0);
-          if (sizeBox) sizeBox.hidden = s.qty === 0;
-          if (s.qty === 0) {
-            s.size = null;
-            el.querySelectorAll('.size').forEach((b) => b.classList.remove('size--on'));
-          }
-          paintLimits();
-          refresh();
+          applyQty(el, qtyOf(el) + Number(step.dataset.step), false);
           return;
         }
 
@@ -647,15 +700,28 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
           }),
         });
         const body = await res.json() as { ok?: boolean; url?: string; error?: string };
-        if (body.ok && body.url) { location.href = body.url; return; }
+        if (body.ok && body.url) {
+          // Stay disabled while the browser leaves: a second tap would open a
+          // second payment for the same basket.
+          location.href = body.url;
+          return;
+        }
         msg.textContent = body.error ?? 'That didn’t go through. Try again?';
         msg.dataset.state = 'err';
+        go.disabled = false;
+        refresh();
       } catch {
-        msg.textContent = 'Network trouble. Try again in a moment.';
+        msg.textContent = 'Network trouble. Nothing was charged — try again in a moment.';
         msg.dataset.state = 'err';
-      } finally {
         go.disabled = false;
       }
+    });
+
+    // Back from the card form: the browser may restore this page exactly as
+    // it was left, with the button still "Opening checkout…". Wake it up and
+    // re-price, since seats may have moved while they were away.
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) { msg.textContent = ''; msg.dataset.state = ''; refresh(); }
     });
   }
 
@@ -774,9 +840,12 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
   }
   .step:hover { border-color: var(--brass); }
   [data-qty] {
-    min-width: 2.5rem; text-align: center; font-family: var(--mono);
-    font-size: 1.1rem; color: var(--parchment);
+    width: 4rem; height: 3rem; box-sizing: border-box; text-align: center;
+    font-family: var(--mono); font-size: 1.1rem; color: var(--parchment);
+    background: var(--ground); border: 1px solid var(--rule); border-radius: 3px;
   }
+  [data-qty]:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+  .group { margin: .4rem 0 .8rem; }
 
   .pick__size { display: block; margin-top: .5rem; }
   .sizes { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }

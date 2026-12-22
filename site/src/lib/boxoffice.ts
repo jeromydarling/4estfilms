@@ -37,6 +37,15 @@ export const OFFERING = {
   giftPrefix: 'private/gift/',
 } as const;
 
+/**
+ * The most of any one item in a single order. Seats are limited by what is
+ * left, long before this; it exists so a typo cannot ask Stripe for a
+ * million of something. Past it the buyer is told, plainly, to write to us.
+ */
+export const ORDER_MAX = 200;
+/** Where big groups are sent, in the words the page shows. */
+export const GROUP_CONTACT = 'hello@4estfilms.studio';
+
 export type ProductKind = 'ticket' | 'package' | 'merch';
 
 export interface Product {
@@ -314,7 +323,10 @@ export function priceBasket(
 
   for (const raw of basket) {
     const qty = Math.floor(Number(raw.qty));
-    if (!Number.isFinite(qty) || qty < 1 || qty > 50) continue;
+    if (!Number.isFinite(qty) || qty < 1) continue;
+    if (qty > ORDER_MAX) {
+      return fail(`Orders are limited to ${ORDER_MAX} of one item. For a bigger group, write to ${GROUP_CONTACT}.`);
+    }
 
     const p = products.get(raw.sku);
     if (!p) return fail(`Unknown item: ${raw.sku}`);

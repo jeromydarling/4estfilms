@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import {
+  GROUP_CONTACT,
   SPONSOR,
   newTicketCode,
   parseConsumes,
@@ -546,6 +547,19 @@ export async function quote(
 
   const sp = await sponsorQuote(opts.sponsor, event, generalQty);
   if (!sp.ok) return { ok: false, error: sp.error };
+
+  // Stripe will not open a payment for nothing, or for under fifty cents. A
+  // code that covers the whole basket would otherwise reach the button and
+  // fail there, with no explanation. The door takes its own cash and is exempt.
+  const due = priced.total_cents + (sp.sponsor?.cents ?? 0);
+  if (!opts.door && due < 50) {
+    return {
+      ok: false,
+      error: due <= 0
+        ? `That code covers the whole order, so there is nothing to pay online. Write to ${GROUP_CONTACT} and we’ll issue your tickets.`
+        : 'The total is under 50¢, which the card processor can’t take. Add a ticket or remove the code.',
+    };
+  }
 
   return {
     ok: true,
