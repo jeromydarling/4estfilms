@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { getEventById, getOffered, getProducts, recordOrder } from './boxoffice-db';
+import { getEventById, getOffered, getProducts, poolFor, recordOrder } from './boxoffice-db';
 import {
   TOUR, VIP, money, priceBasket, showTime, sponsorFamilies, sponsorTier, stripeKey, type BasketLine,
 } from './boxoffice';
@@ -115,6 +115,38 @@ export async function onBoxOffice(s: CheckoutSession): Promise<Response> {
   });
 
   if (recorded.duplicate) return new Response('duplicate', { status: 200 });
+
+  // Seats are not held while a buyer is at the card form, so two people can
+  // pay for the last seat. The money has moved and the tickets are real, so
+  // they are honoured — but the team is told at once, with the number, while
+  // there is still time to open seats or make the call.
+  try {
+    if (event.capacity > 0) {
+      const p = await poolFor(event);
+      const over = p.sold + p.sponsored - (event.capacity - event.holds);
+      if (over > 0) {
+        for (const to of SALE_NOTICE_TO) {
+          await send({
+            to,
+            subject: `OVERSOLD by ${over} — ${event.city}`,
+            html: layout({
+              preheader: `Order #${recorded.orderId} put ${event.venue} over its seats.`,
+              heading: `Oversold by ${over}.`,
+              body:
+                `<p style="margin:0 0 10px;"><strong>${event.venue}</strong>, ${event.city} — ${showTime(event.starts_at)}</p>` +
+                `<p style="margin:0 0 10px;">Order #${recorded.orderId} was paid after the last seats went to someone else. ` +
+                `Both are real tickets. Open ${over} more ${over === 1 ? 'seat' : 'seats'} (lower the holds), or refund the later order from the report.</p>`,
+              footer: `4est Films box office`,
+            }),
+            text: `OVERSOLD by ${over} at ${event.venue}, ${event.city}. Order #${recorded.orderId} was paid after the last seats went. Lower the holds by ${over}, or refund the later order.`,
+            campaign: 'boxoffice-oversold',
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('oversold check failed', { session: s.id, err });
+  }
 
   // The payment's own metadata gets the buyer's address now that Checkout
   // has collected it, so a sponsorship can be traced from the Stripe side

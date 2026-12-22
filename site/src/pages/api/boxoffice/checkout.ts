@@ -49,6 +49,14 @@ export const POST: APIRoute = async ({ request, url }) => {
     return json({ ok: false, error: 'Checkout isn’t available right now.' }, 503);
   }
 
+  // The basket rides in Stripe metadata, which holds 500 characters a value.
+  // Cut short it would be unreadable JSON and the paid order could not be
+  // minted, so refuse here, before anyone pays.
+  const basketJson = JSON.stringify(priced.lines.map((l) => [l.sku, l.qty, l.size ?? '']));
+  if (basketJson.length > 480) {
+    return json({ ok: false, error: 'That’s a lot of different items for one order. Split it into two orders?' }, 422);
+  }
+
   const origin = url.origin;
   const form = new URLSearchParams({
     mode: 'payment',
@@ -60,6 +68,10 @@ export const POST: APIRoute = async ({ request, url }) => {
     'metadata[event_id]': String(event.id),
     'metadata[event_slug]': event.slug,
     'phone_number_collection[enabled]': 'true',
+    // Seats are not held while someone is at the card form, so the window is
+    // kept short: a session left open overnight cannot be paid after the
+    // house has sold out. (Stripe's minimum is 30 minutes.)
+    expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60),
   });
 
   // Names are how will-call works when a phone is dead, so they are required
@@ -85,10 +97,7 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   // The basket goes in metadata so the webhook mints exactly what was priced
   // here, rather than re-deriving it from Stripe's line items.
-  form.set(
-    'metadata[basket]',
-    JSON.stringify(priced.lines.map((l) => [l.sku, l.qty, l.size ?? ''])).slice(0, 480)
-  );
+  form.set('metadata[basket]', basketJson);
 
   priced.lines.forEach((l, i) => {
     form.set(`line_items[${i}][price_data][currency]`, 'usd');
