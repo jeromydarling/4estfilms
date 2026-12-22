@@ -358,6 +358,16 @@ jobs:
             d1 execute 4estfilms-db --${{ inputs.target }}
             --file migrations/0025_boxoffice_cast10.sql
 
+      - name: Apply 0026 — drop the balcony blurb (Sioux Falls)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --file migrations/0026_boxoffice_sd_blurb.sql
+
       - name: Confirm schema
         uses: cloudflare/wrangler-action@v3
         with:
