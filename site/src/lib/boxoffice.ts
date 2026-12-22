@@ -25,8 +25,9 @@ export const TOUR = {
  * The free-will offering, taken by card through a QR on a sign by the door.
  *
  * The cash in the basket is still counted by hand and typed into the report;
- * this is the other half. Every gift comes with the making-of and the songs,
- * which live in R2 under a prefix the public media route refuses to serve.
+ * this is the other half. No gift is promised in return: the gift page and
+ * its files (R2, under a prefix the public media route refuses to serve)
+ * stay for the day there is something to share.
  */
 export const OFFERING = {
   /** A dollar. Below that the card fee is most of the gift. */

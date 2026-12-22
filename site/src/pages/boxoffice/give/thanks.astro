@@ -31,17 +31,14 @@ if (/^cs_[A-Za-z0-9_]+$/.test(session) && env.DB) {
   {token ? (
     <>
       <p class="note note--good">
-        Your gift is recorded, and your thank-you is ready: the making-of
-        documentary and the songs from the film. The same link is on its way
-        to your inbox, and it doesn’t expire.
+        Your gift is recorded. Thank you — it keeps the tour on the road.
+        A note from us is on its way to your inbox.
       </p>
-      <p style="margin-top:1.4rem"><a class="btn" href={`/boxoffice/gift/${token}/`}>Open your gift</a></p>
     </>
   ) : (
     <p class="note">
-      Your gift is being recorded now. Within a minute or two a link to the
-      making-of documentary and the songs from the film will land in your
-      inbox. You don’t need to stay on this page.
+      Your gift is being recorded now. Within a minute or two a thank-you
+      will land in your inbox. You don’t need to stay on this page.
     </p>
   )}
 
