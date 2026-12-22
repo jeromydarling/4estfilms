@@ -88,7 +88,7 @@ export const strung = {
 export const hnim = {
   slug: 'his-name-is-michael',
   title: 'His Name is Michael',
-  release: 'Coming Late 2026',
+  release: 'World Premiere January 2027',
   instagram: 'https://instagram.com/hnimfilm',
   genre: 'Sci-Fi · Western · Supernatural',
   youtube: null as string | null,

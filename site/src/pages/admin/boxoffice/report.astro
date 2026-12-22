@@ -563,10 +563,12 @@ const poolUnplaced = totals.sponsored_seats - totals.sponsor_claimed - totals.sp
                     <input type="hidden" name="order_id" value={String(o.id)} />
                     <input type="hidden" name="slug" value={event.slug} />
                     <details class="sure">
-                      <summary class="refund">Refund</summary>
+                      <summary class="refund">{o.channel === 'comp' ? 'Void comp' : 'Refund'}</summary>
                       <div class="sure__box">
-                        <p>Refund {money(Number(o.total_cents))} and void {String(o.seats)} {Number(o.seats) === 1 ? 'ticket' : 'tickets'}? This cannot be undone.</p>
-                        <button class="refund refund--yes" type="submit">Yes, refund</button>
+                        {o.channel === 'comp'
+                          ? <p>Void this comp: {String(o.seats)} {Number(o.seats) === 1 ? 'seat goes' : 'seats go'} back on sale. This cannot be undone.</p>
+                          : <p>Refund {money(Number(o.total_cents))} and void {String(o.seats)} {Number(o.seats) === 1 ? 'ticket' : 'tickets'}? This cannot be undone.</p>}
+                        <button class="refund refund--yes" type="submit">{o.channel === 'comp' ? 'Yes, void it' : 'Yes, refund'}</button>
                       </div>
                     </details>
                   </form>

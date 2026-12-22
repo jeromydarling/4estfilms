@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ request }) => {
   const q = await quote(event, Array.isArray(body.basket) ? body.basket : [], body.promo, {
     sponsor: body.sponsor ?? null,
   });
-  if (!q.ok) return json({ ok: false, error: q.error, soldOut: q.soldOut ?? false, left: q.left });
+  if (!q.ok) return json({ ok: false, error: q.error, soldOut: q.soldOut ?? false, left: q.left, ga_left: q.gaLeft, vip_left: q.vipLeft });
 
   return json({
     ok: true,
