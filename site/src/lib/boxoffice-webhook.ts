@@ -289,7 +289,7 @@ export async function sendTickets(t: {
     ['Night', `${night} — ${t.venue}, ${t.city}`],
     ['Your seats', VIP.seats],
     ['Also yours', 'An autographed poster'],
-    ['Afterparty', VIP.afterparty.replace(/^Afterparty: /, '')],
+    ['Afterparty invite', VIP.afterparty.replace(/^Afterparty: /, '')],
   ];
   const vipHtml = t.vip
     ? `<div style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #c9a24b;color:#f2ede3;">` +
