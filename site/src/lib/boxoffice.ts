@@ -158,7 +158,7 @@ export const VIP = {
   ],
   /** Where and when the afterparty is, for the checkout card and the ticket email. */
   afterparty:
-    'Afterparty: Minervas, 301 S Phillips Ave — across the street from the State Theatre. Roughly 8:15–9:30pm, cash bar.',
+    'Afterparty: Minervas, 301 S Phillips Ave — across the street from the State Theatre. Starts around 9:00pm, cash bar.',
 } as const;
 
 /**
