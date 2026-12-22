@@ -465,8 +465,8 @@ export async function sendInvoice(t: {
  *
  * Recorded against the stop whose QR was scanned (or no stop at all, for a
  * gift to the tour), with the fee Stripe actually took, and answered with the
- * gift: a link to the making-of and the songs. The link is the thank-you, so
- * like the ticket email it is logged loudly if it fails and never retried
+ * thank-you email (no gift is promised; the gift page stays for later). Like the
+ * ticket email it is logged loudly if it fails and never retried
  * into a duplicate.
  */
 export async function onOffering(s: CheckoutSession, country: string | null): Promise<Response> {
@@ -534,24 +534,17 @@ async function sendGift(g: {
     to: g.to,
     subject: g.venue ? `Thank you — your gift at ${g.venue}` : 'Thank you for your gift to the tour',
     html: layout({
-      preheader: 'The making-of and the songs from the film, yours to keep.',
+      preheader: 'Thank you for your gift to the tour.',
       heading: hello,
       body:
         `<p style="margin:0 0 14px;">Your gift of <strong>${money(g.amount)}</strong> ${where} — thank you.</p>` +
         `<p style="margin:0 0 14px;">${goes}</p>` +
-        `<p style="margin:0 0 14px;">As our thanks: the making-of documentary and the songs from ` +
-        `<em>His Name is Michael</em>, yours to keep. The link below is yours and doesn’t expire.</p>` +
         `<p style="margin:0;">Stripe has sent your receipt separately.</p>`,
-      cta: { href: g.href, label: 'Open your gift' },
-      footer:
-        `Or paste this into your browser:<br>` +
-        `<span style="color:#8b857a;word-break:break-all;">${g.href}</span><br><br>` +
-        `4est Films &middot; Independent Film Production &middot; Est. 2015`,
+      footer: `4est Films &middot; Independent Film Production &middot; Est. 2015`,
     }),
     text:
       `${hello}\n\nYour gift of ${money(g.amount)} ${where} — thank you.\n\n${goes}\n\n` +
-      `As our thanks: the making-of documentary and the songs from His Name is Michael, ` +
-      `yours to keep.\n\n${g.href}\n\nThe link is yours and doesn't expire. Stripe has sent your receipt separately.`,
+      `Stripe has sent your receipt separately.`,
     campaign: 'boxoffice-offering',
   });
 }
