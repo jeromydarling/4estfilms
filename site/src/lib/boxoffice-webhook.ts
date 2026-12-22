@@ -287,8 +287,7 @@ export async function sendTickets(t: {
 
   const vipLines = [
     ['Night', `${night} — ${t.venue}, ${t.city}`],
-    ['Your seats', `VIP block — ${VIP.seats} (seat cards carry your guests’ names)`],
-    ['Arrive', 'Ushered in before general doors; red carpet photos at the step-and-repeat'],
+    ['Your seats', VIP.seats],
     ['Also yours', 'An autographed poster'],
     ['Afterparty', VIP.afterparty.replace(/^Afterparty: /, '')],
   ];

@@ -150,12 +150,9 @@ export function seatPool(
  */
 export const VIP = {
   /** Where the seats are, for the ticket email's VIP box. */
-  seats: 'Center block, around row D',
+  seats: 'Reserved center section — the best seats in the house',
   includes: [
-    'The best seats in the house — the center block around row D',
-    'Seat cards with your guests’ names',
-    'Ushered in before general doors',
-    'Step-and-repeat red carpet photos',
+    'The best seats in the house — a reserved center section',
     'An autographed poster',
     'The private VIP afterparty at Minervas, after the Q&A',
   ],
