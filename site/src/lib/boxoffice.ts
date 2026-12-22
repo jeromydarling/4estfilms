@@ -154,7 +154,7 @@ export const VIP = {
   includes: [
     'The best seats in the house — a reserved center section',
     'An autographed poster',
-    'The private VIP afterparty at Minervas, after the Q&A',
+    'An invite to the private VIP afterparty at Minervas, after the Q&A',
   ],
   /** Where and when the afterparty is, for the checkout card and the ticket email. */
   afterparty:
