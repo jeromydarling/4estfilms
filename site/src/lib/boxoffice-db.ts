@@ -447,7 +447,7 @@ export async function recordOrder(input: RecordOrderInput): Promise<RecordedOrde
  * window and a seat sold on a phone are counted by the same arithmetic.
  */
 export type Quote =
-  | { ok: false; error: string; soldOut?: boolean; left?: number }
+  | { ok: false; error: string; soldOut?: boolean; left?: number; gaLeft?: number; vipLeft?: number }
   | {
       ok: true;
       priced: ReturnType<typeof priceBasket>;
@@ -527,6 +527,8 @@ export async function quote(
           ? 'VIP is sold out.'
           : `Only ${vipLeft} VIP ${vipLeft === 1 ? 'seat is' : 'seats are'} left.`,
       left,
+      gaLeft,
+      vipLeft,
     };
   }
   if (generalQty > gaLeft) {
@@ -537,6 +539,8 @@ export async function quote(
           ? 'General admission is sold out.'
           : `Only ${gaLeft} general ${gaLeft === 1 ? 'seat is' : 'seats are'} left.`,
       left,
+      gaLeft,
+      vipLeft,
     };
   }
 

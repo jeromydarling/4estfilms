@@ -74,6 +74,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
   <dl class="facts">
     <div><dt>Film</dt><dd>{event.title}</dd></div>
     <div><dt>Showtime</dt><dd>{showTime(event.starts_at)}</dd></div>
+    <div><dt>Runtime</dt><dd>{TOUR.runtime}</dd></div>
     {event.doors_at && <div><dt>Doors</dt><dd>{showTime(event.doors_at)}</dd></div>}
     {event.capacity > 0 && <div><dt>House</dt><dd>{event.capacity} seats</dd></div>}
   </dl>
@@ -132,12 +133,13 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
     </p>
     </>
   ) : (
-    <form class="shop" data-shop data-slug={event.slug}>
+    <form class="shop" data-shop data-slug={event.slug}
+          data-vipmax={vipOpen(event) ? pool.vipLeft : 0} data-genmax={pool.gaLeft}>
       <h2>Tickets</h2>
       <div class="picks">
         {seats.map((p) => (
-          <label class={`pick${p.sku === 'vip' ? ' pick--vip' : ''}`} data-sku={p.sku} data-price={p.price_cents}
-                 data-admits={p.admits} data-size={p.needs_size}>
+          <label class={`pick${p.sku === 'vip' ? ' pick--vip' : ''}${gone(p.sku) ? ' pick--gone' : ''}`} data-sku={p.sku} data-price={p.price_cents}
+                 data-admits={p.admits} data-size={p.needs_size} data-kind={p.sku === 'vip' ? 'vip' : 'general'}>
             <span class="pick__head">
               <span class="pick__name">{p.name}</span>
               <span class="pick__price">{money(p.price_cents)}</span>
@@ -158,6 +160,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
               <output data-qty>0</output>
               <button type="button" class="step" data-step="1" aria-label={`One more ${p.name}`}>+</button>
             </span>
+            <span class="pick__cap" data-cap hidden aria-live="polite"></span>
             {!!p.needs_size && (
               <span class="pick__size" hidden>
                 <span class="fine">Shirt size</span>
@@ -379,7 +382,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         const q = await res.json() as {
           ok?: boolean; error?: string; subtotal_cents?: number;
           discount_cents?: number; total_cents?: number; grand_total_cents?: number; admits?: number;
-          left?: number;
+          left?: number; ga_left?: number; vip_left?: number;
           sponsor?: { name: string; qty: number; seats: number; cents: number; city: string } | null;
         };
         if (mine !== quoteSeq) return;
@@ -390,6 +393,12 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
           const l = document.querySelector('[data-leftl]');
           if (n) n.textContent = String(q.left);
           if (l) l.textContent = q.left === 1 ? 'Ticket left' : 'Tickets left';
+        }
+        if (typeof q.ga_left === 'number' && typeof q.vip_left === 'number') {
+          limit.general = q.ga_left;
+          limit.vip = q.vip_left;
+          if (fitToLimits()) { paintLimits(); void refresh(); return; }
+          paintLimits();
         }
         if (!q.ok) {
           totalBox.hidden = true;
@@ -425,6 +434,57 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
       }
     }
 
+    // ── Seat limits ──
+    // What each kind of seat can still be sold, from the page and then from
+    // every quote. The stepper stops at the limit instead of letting the
+    // count run past it and leaving a total that no longer matches.
+    const limit = {
+      vip: Number(form.dataset.vipmax ?? 0),
+      general: Number(form.dataset.genmax ?? 0),
+    };
+    const seatPicks = picks.filter((p) => p.dataset.kind);
+    const kindOf = (p: HTMLElement) => (p.dataset.kind === 'vip' ? 'vip' : 'general') as 'vip' | 'general';
+    const admitsOf = (p: HTMLElement) => Math.max(1, Number(p.dataset.admits ?? 1));
+    const usedBy = (k: 'vip' | 'general') =>
+      seatPicks
+        .filter((p) => kindOf(p) === k)
+        .reduce((n, p) => n + (state.get(p.dataset.sku!)?.qty ?? 0) * admitsOf(p), 0);
+    const kindName = (k: 'vip' | 'general') => (k === 'vip' ? 'VIP' : 'general');
+
+    /** Brings every stepper and note in line with the limits. */
+    function paintLimits() {
+      for (const p of seatPicks) {
+        const k = kindOf(p);
+        const room = limit[k] - usedBy(k);
+        const plus = p.querySelector<HTMLButtonElement>('[data-step="1"]')!;
+        const cap = p.querySelector<HTMLElement>('[data-cap]')!;
+        const full = room < admitsOf(p);
+        plus.disabled = full;
+        const mine = state.get(p.dataset.sku!)?.qty ?? 0;
+        // Said only once it is true, and only where the buyer is looking.
+        cap.hidden = !(full && mine > 0);
+        cap.textContent = full && mine > 0
+          ? `That’s every ${kindName(k)} seat left${k === 'vip' ? ` for this night` : ''}.`
+          : '';
+      }
+    }
+
+    /** A sale elsewhere can shrink a limit under what is already chosen. */
+    function fitToLimits(): boolean {
+      let moved = false;
+      for (const k of ['vip', 'general'] as const) {
+        for (const p of [...seatPicks].reverse()) {
+          if (kindOf(p) !== k) continue;
+          const s = state.get(p.dataset.sku!)!;
+          while (s.qty > 0 && usedBy(k) > limit[k]) { s.qty -= 1; moved = true; }
+          const out = p.querySelector<HTMLOutputElement>('[data-qty]')!;
+          out.textContent = String(s.qty);
+          p.classList.toggle('pick--on', s.qty > 0);
+        }
+      }
+      return moved;
+    }
+
     for (const el of picks) {
       const sku = el.dataset.sku!;
       const out = el.querySelector<HTMLOutputElement>('[data-qty]')!;
@@ -438,7 +498,13 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         if (step) {
           e.preventDefault();
           const s = state.get(sku)!;
-          s.qty = Math.max(0, Math.min(50, s.qty + Number(step.dataset.step)));
+          const delta = Number(step.dataset.step);
+          // Seats stop at what is left; everything else at the server's 50.
+          if (delta > 0 && el.dataset.kind) {
+            const k = kindOf(el);
+            if (limit[k] - usedBy(k) < admitsOf(el)) { paintLimits(); return; }
+          }
+          s.qty = Math.max(0, Math.min(50, s.qty + delta));
           out.textContent = String(s.qty);
           el.classList.toggle('pick--on', s.qty > 0);
           if (sizeBox) sizeBox.hidden = s.qty === 0;
@@ -446,6 +512,7 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
             s.size = null;
             el.querySelectorAll('.size').forEach((b) => b.classList.remove('size--on'));
           }
+          paintLimits();
           refresh();
           return;
         }
@@ -460,6 +527,8 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
         }
       });
     }
+
+    paintLimits();
 
     // ── Sponsor a Family ──
     const sponsorBox = form.querySelector<HTMLElement>('[data-sponsor]')!;
@@ -685,6 +754,11 @@ const tiers = SPONSOR.tiers.filter((t) => !t.partnerOnly || !!event.partner_conf
   .pick--vip { border-left: 3px solid var(--brass); }
   .pick__qty[hidden] { display: none; }
   .pick__gone { color: var(--brass-lift); }
+  .pick--gone .pick__incl, .pick--gone .pick__blurb { opacity: .55; }
+  .pick__cap { margin: .3rem 0 0; font-size: .92rem; color: var(--brass-lift); }
+  .pick__cap[hidden] { display: none; }
+  .step:disabled { opacity: .35; cursor: not-allowed; }
+  .step:disabled:hover { border-color: inherit; }
   .pick__admits {
     font-family: var(--mono); font-size: .58rem; letter-spacing: .16em;
     text-transform: uppercase; color: var(--warm);

@@ -11,6 +11,8 @@ import { env } from 'cloudflare:workers';
 export const TOUR = {
   film: 'His Name is Michael',
   year: 2027,
+  /** The film's running time. One place, so no page can drift from it. */
+  runtime: '84 minutes',
   /** Of the net, after Stripe and the house. The number the parish is told. */
   tithePercent: 10,
   /** Shirt sizes we carry, in the order a human reads them. */
@@ -138,11 +140,14 @@ export function seatPool(
  * ticket email all read this, so they cannot promise different things.
  */
 export const VIP = {
+  /** Where the seats are, for the ticket email's VIP box. */
+  seats: 'Center block, around row D',
   includes: [
     'The best seats in the house — the center block around row D',
     'Seat cards with your guests’ names',
     'Ushered in before general doors',
     'Step-and-repeat red carpet photos',
+    'An autographed poster',
     'The private VIP afterparty at Minervas, after the Q&A',
   ],
   /** Where and when the afterparty is, for the checkout card and the ticket email. */

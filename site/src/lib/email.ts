@@ -173,7 +173,7 @@ export function welcomeEmail(token: string, name?: string | null) {
              to say — a trailer, a date, a screening. Not otherwise.</p>
              <p style="margin:0 0 14px;"><em>His Name is Michael</em> is a supernatural
              sci-fi Western set in Virginia City, Nevada, and filmed entirely in South
-             Dakota. It arrives late 2026.</p>
+             Dakota. It has its world premiere in January 2027.</p>
              <p style="margin:0;">Before it, there was <em>Strung</em> — twelve awards
              across eight festivals, and a premiere that raised money for people who
              could not afford addiction treatment.</p>`,
@@ -182,6 +182,6 @@ export function welcomeEmail(token: string, name?: string | null) {
                <a href="${SITE}/unsubscribe?t=${token}" style="color:#8b857a;">Unsubscribe</a>
                · 4est Films · Independent Film Production · Est. 2015`,
     }),
-    text: `${hello}\n\nYou'll hear from us when there is something real to say — a trailer, a date, a screening. Not otherwise.\n\nHis Name is Michael arrives late 2026.\n${SITE}/films/his-name-is-michael/\n\nUnsubscribe: ${SITE}/unsubscribe?t=${token}`,
+    text: `${hello}\n\nYou'll hear from us when there is something real to say — a trailer, a date, a screening. Not otherwise.\n\nHis Name is Michael has its world premiere in January 2027.\n${SITE}/films/his-name-is-michael/\n\nUnsubscribe: ${SITE}/unsubscribe?t=${token}`,
   };
 }

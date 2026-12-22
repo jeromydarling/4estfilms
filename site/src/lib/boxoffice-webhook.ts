@@ -249,11 +249,22 @@ export async function sendTickets(t: {
     ? `<p style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #96001f;color:#f2ede3;">${t.sponsor} Thank you.</p>`
     : '';
 
+  // The night, as a short date for the subject line and the receipt.
+  const night = t.when.split(' · ')[1] ?? t.when;
+  const paidLine = t.total > 0 ? `Paid: ${money(t.total)}` : 'Complimentary — $0.00';
+
+  const vipLines = [
+    ['Night', `${night} — ${t.venue}, ${t.city}`],
+    ['Your seats', `VIP block — ${VIP.seats} (seat cards carry your guests’ names)`],
+    ['Arrive', 'Ushered in before general doors; red carpet photos at the step-and-repeat'],
+    ['Also yours', 'An autographed poster'],
+    ['Afterparty', VIP.afterparty.replace(/^Afterparty: /, '')],
+  ];
   const vipHtml = t.vip
-    ? `<p style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #c9a24b;color:#f2ede3;">` +
-      `<strong>VIP.</strong> You’re ushered in before general doors and seated in the center block ` +
-      `(your seat cards carry your guests’ names). Red carpet photos are at the step-and-repeat. ` +
-      `${VIP.afterparty}</p>`
+    ? `<div style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #c9a24b;color:#f2ede3;">` +
+      `<strong>VIP</strong>` +
+      vipLines.map(([k, v]) => `<div style="margin-top:6px;"><span style="color:#8b857a;">${k}:</span> ${v}</div>`).join('') +
+      `</div>`
     : '';
 
   // One block per admission. The QR is served from our own domain rather than
@@ -283,7 +294,7 @@ export async function sendTickets(t: {
 
   await send({
     to: t.to,
-    subject: `Your tickets — His Name is Michael, ${t.city}`,
+    subject: `Your ${t.vip ? 'VIP tickets' : 'tickets'} — His Name is Michael, ${t.city} · ${night}`,
     html: layout({
       preheader: `${t.codes.length} ${t.codes.length === 1 ? 'ticket' : 'tickets'} for ${t.venue}.`,
       heading: hello,
@@ -291,7 +302,8 @@ export async function sendTickets(t: {
         `<p style="margin:0 0 6px;"><strong>${t.venue}</strong><br>${t.city}</p>` +
         `<p style="margin:0 0 4px;">${t.when}</p>` +
         (t.doors ? `<p style="margin:0 0 14px;color:#8b857a;">Doors ${t.doors}</p>` : '') +
-        `<p style="margin:0 0 18px;color:#8b857a;">${t.items.join(' &middot; ')} — ${money(t.total)}</p>` +
+        `<p style="margin:0 0 4px;color:#8b857a;">${t.items.join(' &middot; ')}</p>` +
+        `<p style="margin:0 0 18px;color:#8b857a;"><strong>${paidLine}</strong></p>` +
         sponsorHtml +
         vipHtml +
         tickets +
@@ -302,9 +314,9 @@ export async function sendTickets(t: {
     text:
       `${hello}\n\n${t.venue}\n${t.city}\n${t.when}\n` +
       (t.doors ? `Doors ${t.doors}\n` : '') +
-      `\n${t.items.join(' · ')} — ${money(t.total)}\n\n` +
+      `\n${t.items.join(' · ')}\n${paidLine}\n\n` +
       (t.sponsor ? `${t.sponsor} Thank you.\n\n` : '') +
-      (t.vip ? `VIP: ushered in before general doors, center-block seats, red carpet photos. ${VIP.afterparty}\n\n` : '') +
+      (t.vip ? `VIP\n${vipLines.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n` : '') +
       `Ticket codes:\n${t.codes.join('\n')}\n\n` +
       `Show a code at the door. If your battery dies we can find you by name.`,
     campaign: 'boxoffice-tickets',

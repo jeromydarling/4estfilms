@@ -33,7 +33,7 @@ const rows = await Promise.all(
 
 <BoxOffice
   title={`${TOUR.film} — world premiere, Sioux Falls`}
-  description={`The red carpet world premiere of ${TOUR.film}: Monday January 25 and Tuesday January 26, 2027 at the State Theatre, Sioux Falls. Doors 5pm, film 6:15pm, Q&A with the director and stars after the film. Tickets $20, on sale now.`}
+  description={`The red carpet world premiere of ${TOUR.film}: Monday January 25 and Tuesday January 26, 2027 at the State Theatre, Sioux Falls. Doors 5pm, film 6:15pm, runtime ${TOUR.runtime}, Q&A with the director and stars after the film. Tickets $20, on sale now.`}
 >
   <p class="eyebrow">Red carpet world premiere · Sioux Falls, South Dakota · January 2027</p>
   <h1>{TOUR.film}</h1>
@@ -55,12 +55,13 @@ const rows = await Promise.all(
     </p>
     <dl class="billing">
       <div><dt>Director</dt><dd>Joseph Bezenek <span class="dim">— Sioux Falls native</span></dd></div>
+      <div><dt>Runtime</dt><dd>{TOUR.runtime}</dd></div>
       <div><dt>Starring</dt><dd>Jeromy Darling, Wyatt Darling, Brittany Benjamin, and more</dd></div>
     </dl>
     <p class="dim">
       Two nights, Monday and Tuesday. Tickets are $20.{rows.some((r) => r.vip) && (
-        <> VIP is $35 — the best seats in the house, red carpet photos, and the private
-        afterparty at Minervas across the street.</>
+        <> VIP is $35 — the best seats in the house, red carpet photos, an autographed poster,
+        and the private afterparty at Minervas across the street.</>
       )}
     </p>
     <ul class="days">

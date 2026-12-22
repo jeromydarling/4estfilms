@@ -14,6 +14,9 @@ export const prerender = false;
  * fixable. The other order would void a ticket for a refund that never
  * happened — a person turned away at a door with their money still gone.
  *
+ * A comp ($0, channel 'comp') has no payment to give back: this just voids its
+ * seats so they return to the public pool — how a test comp is taken back out.
+ *
  * Cash is handled here too, with no Stripe call: the refund happened out of
  * the box at the window and this is the record of it.
  */
@@ -47,10 +50,11 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   if (!order || order.status === 'refunded') return back(`${to}&refund=already`);
 
+  const isComp = order.channel === 'comp';
   const outstanding = order.total_cents - order.refunded_cents;
-  if (outstanding <= 0) return back(`${to}&refund=already`);
+  if (!isComp && outstanding <= 0) return back(`${to}&refund=already`);
 
-  if (order.channel !== 'door_cash') {
+  if (!isComp && order.channel !== 'door_cash') {
     const { key, error } = stripeKey();
     if (!key) {
       console.error('refund blocked:', error);
