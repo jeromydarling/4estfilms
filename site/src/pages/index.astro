@@ -7,12 +7,6 @@ import Trailer from '../components/Trailer.astro';
 import Intro from '../components/Intro.astro';
 import Support from '../components/Support.astro';
 
-// A slow montage behind the title — one frame from each shoot day.
-const montage = [
-  'key/nun.webp', 'key/hero-prayer.webp', 'key/nun-piano.webp',
-  'key/candles.webp', 'key/reading.webp', 'key/hat-drama.webp',
-  'key/portrait-woman.webp', 'key/two-men.webp', 'key/piano-boy.webp',
-].map((file) => ({ file }));
 export const prerender = true;
 ---
 
@@ -27,40 +21,17 @@ export const prerender = true;
 
   <!-- ── hero ─────────────────────────────────────────────── -->
   <section class="hero">
-    <div class="hero__plates" aria-hidden="true">
-      {montage.map((m, i) => (
-        <img
-          src={`/stills/${m.file}`}
-          alt=""
-          loading={i === 0 ? 'eager' : 'lazy'}
-          decoding="async"
-          style={`--i:${i}; --n:${montage.length}`}
-        />
-      ))}
-    </div>
-    <div class="hero__scrim" aria-hidden="true"></div>
-
-    <div class="wrap hero__body">
-      <p class="timecode hero__tc" data-reveal>REC · {company.line}</p>
-      <h1 class="hero__mark">
-        <span class="sr">4est Films</span>
-        <img
-          src="/brand/4est-logo-bone.webp"
-          alt=""
-          width="1600"
-          height="1316"
-          fetchpriority="high"
-        />
-      </h1>
-      <p class="lede hero__lede" data-reveal style="--delay:320ms">
-        {company.tagline}.
-      </p>
-    </div>
-
-    <div class="hero__foot wrap">
-      <span class="timecode">Scroll</span>
-      <span class="hero__line" aria-hidden="true"></span>
-    </div>
+    <h1 class="sr">His Name Is Michael — a supernatural western musical. World premiere January 2027.</h1>
+    <img
+      class="hero__art"
+      src="/brand/hnim-key-art.webp"
+      srcset="/brand/hnim-key-art-800.webp 800w, /brand/hnim-key-art.webp 1600w"
+      sizes="100vw"
+      width="1600"
+      height="900"
+      alt="His Name Is Michael: a supernatural western musical. The only priest in Nevada battles demons and outlaws for the soul of a boy with no name. Starring Jeromy Darling and Wyatt Darling."
+      fetchpriority="high"
+    />
   </section>
 
   <!-- ── the two films ────────────────────────────────────── -->
@@ -165,74 +136,26 @@ export const prerender = true;
 </Base>
 
 <style>
-  /* ── hero ── */
+  /* ── hero ── the key art, whole: the title and billing are in the picture,
+     so it is never cropped, whatever the screen */
   .hero {
-    position: relative;
-    min-height: 100svh;
-    display: grid;
-    align-content: center;
-    overflow: hidden;
-    isolation: isolate;
+    background: var(--ink);
+    border-bottom: 1px solid var(--rule);
+    /* the nav is fixed and transparent: leave its height clear, so it sits
+       on the ink above the picture instead of across the billing */
+    padding-top: calc(2.8rem + clamp(2rem, 3.2vw, 2.9rem));
   }
-  .hero__plates { position: absolute; inset: 0; z-index: -2; }
-  .hero__plates img {
-    position: absolute;
-    inset: 0;
+  @media (max-width: 720px) { .hero { padding-top: calc(2rem + 1.9rem); } }
+  .hero__art {
+    display: block;
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: 0;
-    filter: grayscale(.55) contrast(1.15) brightness(.62);
-    animation: plate calc(var(--n) * 4.2s) steps(1, end) infinite;
-    animation-delay: calc(var(--i) * 4.2s);
-  }
-  @keyframes plate {
-    0%, 11% { opacity: .95; }
-    12%, 100% { opacity: 0; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hero__plates img { animation: none; }
-    .hero__plates img:first-child { opacity: .9; }
-  }
-  .hero__scrim {
-    position: absolute; inset: 0; z-index: -1;
-    background:
-      linear-gradient(to bottom, rgba(8,8,10,.72) 0%, rgba(8,8,10,.35) 45%, var(--ink) 100%);
-  }
-  .hero__body { position: relative; }
-  .hero__tc { margin: 0 0 2rem; }
-  /* the drawn mark is the headline — no typographic stand-in beside it */
-  .hero__mark { margin: 0; line-height: 0; }
-  .hero__mark img {
-    width: min(60ch, 62vw);
-    max-width: 640px;
     height: auto;
-    /* the mark resolves as the tape finishes seeking, echoing the sting */
-    animation: mark-in 1.4s var(--ease) both;
+    aspect-ratio: 16 / 9;
+    margin-inline: auto;
+    animation: art-in 1.2s var(--ease) both;
   }
-  @keyframes mark-in {
-    from { opacity: 0; transform: translateY(1.2rem) scale(.99); filter: blur(6px); }
-    to   { opacity: 1; transform: none; filter: none; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hero__mark img { animation: none; }
-  }
-  .hero__lede { margin-top: 3rem; }
-  .hero__foot {
-    position: absolute;
-    inset: auto 0 2.5rem;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-  .hero__line {
-    height: 1px;
-    width: min(22vw, 180px);
-    background: linear-gradient(to right, var(--bone-faint), transparent);
-    transform-origin: left;
-    animation: pull 2.6s var(--ease) infinite;
-  }
-  @keyframes pull { 0%,100% { transform: scaleX(.4); } 50% { transform: scaleX(1); } }
+  @keyframes art-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .hero__art { animation: none; } }
 
   /* ── feature blocks ── */
   .feature {
