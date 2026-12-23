@@ -42,8 +42,10 @@ const rows = await Promise.all(
     boy with no name.
   </p>
 
-  <img class="poster" src="/og/hnim.jpg" alt={`Key art for ${TOUR.film}`}
-       width="1200" height="630" loading="eager" />
+  <img class="poster" src="/brand/hnim-key-art.webp"
+       srcset="/brand/hnim-key-art-800.webp 800w, /brand/hnim-key-art.webp 1600w" sizes="(max-width: 720px) 100vw, 720px"
+       alt={`${TOUR.film} — a supernatural western musical`}
+       width="1600" height="900" loading="eager" />
 
   <section>
     <h2>The world premiere</h2>
@@ -100,7 +102,7 @@ const rows = await Promise.all(
 <style>
   .tagline { font-size: 1.08rem; margin: 0 0 1.2rem; }
   .poster {
-    display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630;
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
     object-fit: cover; border-radius: 4px; margin: 0 0 1.4rem;
   }
   .day__link {
