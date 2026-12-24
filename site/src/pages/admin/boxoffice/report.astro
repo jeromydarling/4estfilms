@@ -3,7 +3,7 @@ import Admin from '../../../layouts/Admin.astro';
 import { hasSession } from '../../../lib/admin';
 import { getEvent } from '../../../lib/boxoffice-db';
 import {
-  invoicesAt, offeringsAt, partnerPayouts, salesByCode, settlementsAt, soldBySku, sponsorshipsAt, stopTotals, waitlistAt,
+  invoicesAt, offeringsAt, partnerPayouts, salesByCode, seatOverview, settlementsAt, soldBySku, stock, sponsorshipsAt, stopTotals, waitlistAt,
 } from '../../../lib/boxoffice-report';
 import { SPONSOR, TOUR, money, showTime, sponsorTier } from '../../../lib/boxoffice';
 import { SITE } from '../../../lib/email';
@@ -18,6 +18,8 @@ const event = await getEvent(slug);
 if (!event) return Astro.redirect('/admin/boxoffice/');
 
 const [totals] = await stopTotals(event.id);
+const seats = await seatOverview(event);
+const stockRows = await stock();
 const [items, codes, payouts, gifts, invoices, payments, waitlist, sponsorships, orders] = await Promise.all([
   soldBySku(event.id),
   salesByCode(event.id),
@@ -43,6 +45,13 @@ const city = `${event.city}${event.region ? `, ${event.region}` : ''}`;
 // bucket and one poster, and the table should say so rather than implying
 // four of everything.
 const merch = items.filter((i) => i.admits === 0);
+const gross = (sku: string) => items.find((i) => i.sku === sku)?.gross_cents ?? 0;
+const onHand = (sku: string) => {
+  const rows = stockRows.filter((r) => r.sku === sku);
+  return rows.length ? rows.reduce((n, r) => n + r.on_hand, 0) : null;
+};
+const cardGifts = gifts.filter((g) => g.refunded_cents < g.amount_cents);
+const cardGiftCents = gifts.reduce((n, g) => n + g.amount_cents - g.refunded_cents, 0);
 
 const q = Astro.url.searchParams;
 const flash = [
@@ -135,6 +144,55 @@ const poolUnplaced = totals.sponsored_seats - totals.sponsor_claimed - totals.sp
       </form>
     </div>
   </div>
+
+  <h2>Overview — sold and available</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th></th><th class="right">Sold</th><th class="right">Comped</th><th class="right">Available</th><th class="right">Gross</th></tr></thead>
+      <tbody>
+        <tr><td>General admission</td>
+            <td class="right num">{seats.ga.sold}</td><td class="right num">{seats.ga.comped}</td>
+            <td class="right num">{seats.ga.left}</td><td class="right num">{money(gross('ticket'))}</td></tr>
+        <tr><td>VIP <span class="muted">({seats.vip.cap ? `block of ${seats.vip.cap}` : 'none at this stop'})</span></td>
+            <td class="right num">{seats.vip.sold}</td><td class="right num">{seats.vip.comped}</td>
+            <td class="right num">{seats.vip.cap ? seats.vip.left : '—'}</td><td class="right num">{money(gross('vip'))}</td></tr>
+        <tr><td>Sponsor a Family <span class="muted">(seats taken out of the room)</span></td>
+            <td class="right num">{seats.sponsored}</td><td class="right num">—</td>
+            <td class="right num">{Math.max(0, SPONSOR.capPerStop - seats.sponsored)} <span class="muted">of {SPONSOR.capPerStop}</span></td><td class="right num">—</td></tr>
+        {seats.invoiceHeld > 0 && <tr><td>Held by unpaid group invoices</td>
+            <td class="right num">{seats.invoiceHeld}</td><td class="right num">—</td><td class="right num">—</td><td class="right num">—</td></tr>}
+        <tr class="rule"><td><strong>The web's seats</strong>
+              <span class="muted">({seats.capacity} in the house, {seats.held} held off the web)</span></td>
+            <td class="right num"><strong>{seats.totalTaken}</strong></td><td class="right num"></td>
+            <td class="right num"><strong>{seats.totalLeft}</strong> <span class="muted">of {seats.pool}</span></td><td class="right num"></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">
+    VIP seats come out of the same pool as general admission, so general
+    “available” is the pool less what is sold and less the VIP seats still kept
+    for VIP. Comped seats take a seat but bring no money, so they sit apart from
+    “Sold”; both count against the pool. {seats.doorSold > 0 && `${seats.doorSold} of the sold seats were sold at the door.`}
+  </p>
+
+  <h2>Overview — giving and merch</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th></th><th class="right">Count</th><th class="right">Amount</th><th class="right">On hand</th></tr></thead>
+      <tbody>
+        <tr><td>Free-will offering — by card</td>
+            <td class="right num">{cardGifts.length}</td><td class="right num">{money(cardGiftCents)}</td><td class="right num">—</td></tr>
+        <tr><td>Free-will offering — cash <span class="muted">(counted by hand)</span></td>
+            <td class="right num">—</td><td class="right num">{money(totals.offering_cents)}</td><td class="right num">—</td></tr>
+        {merch.map((i) => (
+          <tr><td>{i.name}</td><td class="right num">{i.units}</td><td class="right num">{money(i.gross_cents)}</td>
+              <td class="right num">{onHand(i.sku) ?? '—'}</td></tr>
+        ))}
+        {!merch.length && <tr><td colspan="4" class="empty">No merch sold at this stop yet.</td></tr>}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">On hand is tour-wide stock, not this stop's. <a class="lnk" href="/admin/boxoffice/inventory/">Inventory →</a></p>
 
   <h2>The money</h2>
   <div class="scroll">

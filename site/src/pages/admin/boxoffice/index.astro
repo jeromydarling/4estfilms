@@ -1,8 +1,9 @@
 ---
 import Admin from '../../../layouts/Admin.astro';
 import { hasSession } from '../../../lib/admin';
-import { offeringsAt, openInvoices, stock, stopTotals } from '../../../lib/boxoffice-report';
+import { offeringsAt, openInvoices, seatOverview, stock, stopTotals } from '../../../lib/boxoffice-report';
 import { TOUR, money, showTime } from '../../../lib/boxoffice';
+import { getEventById } from '../../../lib/boxoffice-db';
 
 export const prerender = false;
 
@@ -14,6 +15,17 @@ const lowStock = (await stock()).filter((s) => s.low);
 // so they sit outside every row and would otherwise never be seen.
 const tourGifts = await offeringsAt(null);
 const tourGiftCents = tourGifts.reduce((n, g) => n + g.amount_cents - g.refunded_cents - g.fee_cents, 0);
+
+// Seats sold against available, per stop, off the same arithmetic as checkout.
+const seatRows = (
+  await Promise.all(
+    stops.map(async (s) => {
+      const e = await getEventById(s.event_id);
+      return e ? { s, o: await seatOverview(e) } : null;
+    })
+  )
+).filter((r): r is NonNullable<typeof r> => !!r);
+const seatSum = (f: (r: (typeof seatRows)[number]['o']) => number) => seatRows.reduce((n, r) => n + f(r.o), 0);
 
 const legs = [...new Set(stops.map((s) => s.leg ?? 'Unassigned'))];
 const sum = (f: (s: (typeof stops)[number]) => number) => stops.reduce((n, s) => n + f(s), 0);
@@ -111,6 +123,41 @@ const owedCents = owed.reduce((n, s) => n + s.parish_due_cents, 0);
     <button class="lnk linkbtn" type="button" data-digest>Send the digest now</button>
     <span class="muted" data-digestmsg></span>
   </p>
+
+  {!!seatRows.length && (
+    <section>
+      <h2>Seats — sold and available</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Stop</th><th class="right">GA sold</th><th class="right">GA left</th>
+                <th class="right">VIP sold</th><th class="right">VIP left</th>
+                <th class="right">Comped</th><th class="right">Sponsored</th>
+                <th class="right">Left of pool</th><th></th></tr>
+          </thead>
+          <tbody>
+            {seatRows.map(({ s, o }) => (
+              <tr>
+                <td><strong>{s.venue}</strong><br /><span class="muted">{s.city}{s.region ? `, ${s.region}` : ''} · {showTime(s.starts_at)}</span></td>
+                <td class="right num">{o.ga.sold}</td><td class="right num">{o.ga.left}</td>
+                <td class="right num">{o.vip.cap ? o.vip.sold : '—'}</td><td class="right num">{o.vip.cap ? o.vip.left : '—'}</td>
+                <td class="right num">{o.ga.comped + o.vip.comped}</td><td class="right num">{o.sponsored}</td>
+                <td class="right num">{o.totalLeft} <span class="muted">of {o.pool}</span></td>
+                <td><a href={`/admin/boxoffice/report/?slug=${s.slug}`}>Overview →</a></td>
+              </tr>
+            ))}
+            <tr class="rule">
+              <td><strong>Tour</strong></td>
+              <td class="right num">{seatSum((o) => o.ga.sold)}</td><td class="right num">{seatSum((o) => o.ga.left)}</td>
+              <td class="right num">{seatSum((o) => o.vip.sold)}</td><td class="right num">{seatSum((o) => o.vip.left)}</td>
+              <td class="right num">{seatSum((o) => o.ga.comped + o.vip.comped)}</td><td class="right num">{seatSum((o) => o.sponsored)}</td>
+              <td class="right num">{seatSum((o) => o.totalLeft)} <span class="muted">of {seatSum((o) => o.pool)}</span></td><td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
 
   {!!open.length && (
     <section>

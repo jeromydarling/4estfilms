@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
-import { stopReport, type StopReport } from './boxoffice';
+import { stopReport, type StopReport, type EventRow } from './boxoffice';
+import { poolFor } from './boxoffice-db';
 
 /**
  * The numbers behind the reports.
@@ -519,4 +520,71 @@ export async function invoiceDoc(orderId: number): Promise<InvoiceDoc | null> {
     .bind(orderId)
     .all<InvoiceItem>();
   return { ...order, items: items.results ?? [] };
+}
+
+/**
+ * Seats at a stop, sold against available, by kind.
+ *
+ * One definition for the stop report and the tour page, built on the same
+ * `poolFor` the checkout uses, so a "left" here is the "left" a buyer sees.
+ * Sold is paid and door tickets; comps are counted apart because they take a
+ * seat but bring no money. A refund voids its tickets, so neither counts it.
+ */
+export interface SeatOverview {
+  capacity: number;
+  held: number;
+  pool: number;
+  ga: { sold: number; comped: number; left: number };
+  vip: { sold: number; comped: number; cap: number; left: number; open: boolean };
+  sponsored: number;
+  invoiceHeld: number;
+  doorSold: number;
+  totalTaken: number;
+  totalLeft: number;
+}
+
+export async function seatOverview(event: EventRow): Promise<SeatOverview> {
+  const [pool, rows, door, inv] = await Promise.all([
+    poolFor(event),
+    env.DB
+      .prepare(
+        `SELECT t.tier AS tier, CASE WHEN o.channel = 'comp' THEN 'comp' ELSE 'paid' END AS kind, COUNT(*) AS n
+           FROM bo_tickets t JOIN bo_orders o ON o.id = t.order_id
+          WHERE t.event_id = ?1 AND t.void_at IS NULL GROUP BY 1, 2`
+      )
+      .bind(event.id)
+      .all<{ tier: string; kind: string; n: number }>(),
+    env.DB
+      .prepare(
+        `SELECT COUNT(*) AS n FROM bo_tickets t JOIN bo_orders o ON o.id = t.order_id
+          WHERE t.event_id = ?1 AND t.void_at IS NULL AND o.channel = 'door'`
+      )
+      .bind(event.id)
+      .first<{ n: number }>(),
+    env.DB
+      .prepare(`SELECT COALESCE(SUM(reserved_admits), 0) AS n FROM bo_orders WHERE event_id = ?1 AND status = 'unpaid'`)
+      .bind(event.id)
+      .first<{ n: number }>(),
+  ]);
+  const n = (tier: string, kind: string) =>
+    (rows.results ?? []).filter((r) => r.tier === tier && r.kind === kind).reduce((a, r) => a + Number(r.n), 0);
+  const held = event.holds ?? 0;
+  return {
+    capacity: event.capacity,
+    held,
+    pool: event.capacity - held,
+    ga: { sold: n('ga', 'paid'), comped: n('ga', 'comp'), left: pool.gaLeft },
+    vip: {
+      sold: n('vip', 'paid'),
+      comped: n('vip', 'comp'),
+      cap: event.vip_cap ?? 0,
+      left: pool.vipLeft,
+      open: (event.vip_cap ?? 0) > 0,
+    },
+    sponsored: pool.sponsored,
+    invoiceHeld: Number(inv?.n ?? 0),
+    doorSold: Number(door?.n ?? 0),
+    totalTaken: pool.sold + pool.sponsored,
+    totalLeft: pool.left,
+  };
 }
