@@ -368,6 +368,16 @@ jobs:
             d1 execute 4estfilms-db --${{ inputs.target }}
             --file migrations/0026_boxoffice_sd_blurb.sql
 
+      - name: Apply 0027 — VIP cap 24 → 35 (Sioux Falls)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: >-
+            d1 execute 4estfilms-db --${{ inputs.target }}
+            --file migrations/0027_boxoffice_vip_cap_35.sql
+
       - name: Confirm schema
         uses: cloudflare/wrangler-action@v3
         with:
