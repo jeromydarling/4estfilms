@@ -125,7 +125,7 @@ export async function onBoxOffice(s: CheckoutSession): Promise<Response> {
       const p = await poolFor(event);
       const over = p.sold + p.sponsored - (event.capacity - event.holds);
       if (over > 0) {
-        for (const to of SALE_NOTICE_TO) {
+        for (const to of teamRecipients()) {
           await send({
             to,
             subject: `OVERSOLD by ${over} — ${event.city}`,
@@ -367,6 +367,52 @@ export async function sendTickets(t: {
 /** The team's copy of a sale: who, what, where, how much. */
 const SALE_NOTICE_TO = ['jer@jeromydarling.com', 'joseph@4estfilms.com'];
 
+/**
+ * Who hears about money: the two standing addresses plus the digest inbox
+ * (DIGEST_TO, a Worker variable), so a sale, a gift and the nightly summary
+ * all reach the same people. Lower-cased and de-duplicated.
+ */
+export function teamRecipients(): string[] {
+  const extra = ((env as unknown as { DIGEST_TO?: string }).DIGEST_TO ?? '')
+    .split(/[,;\s]+/)
+    .filter(Boolean);
+  return [...new Set([...SALE_NOTICE_TO, ...extra].map((a) => a.toLowerCase()))];
+}
+
+/** A free-will offering, the moment it lands — the same tap on the shoulder a ticket sale gets. */
+export async function notifyOffering(t: {
+  amount: number;
+  venue: string | null;
+  city: string | null;
+  giverName: string | null;
+  giverEmail: string | null;
+}) {
+  const who = t.giverName || t.giverEmail || 'Someone';
+  const contact = t.giverName && t.giverEmail ? ` · ${t.giverEmail}` : '';
+  const where = t.venue ? `${t.venue}, ${t.city}` : 'the tour (no stop)';
+  for (const to of teamRecipients()) {
+    try {
+      await send({
+        to,
+        subject: `Gift — ${t.city ?? 'the tour'}: ${money(t.amount)}`,
+        html: layout({
+          preheader: `${who} gave ${money(t.amount)} — ${where}`,
+          heading: 'A gift just landed.',
+          body:
+            `<p style="margin:0 0 6px;"><strong>${money(t.amount)}</strong> free-will offering</p>` +
+            `<p style="margin:0 0 14px;">${where}</p>` +
+            `<p style="margin:0;color:#8b857a;">From: ${who}${contact}</p>`,
+          footer: `4est Films box office`,
+        }),
+        text: `A gift just landed.\n\n${money(t.amount)} free-will offering\n${where}\nFrom: ${who}${contact}`,
+        campaign: 'boxoffice-gift-notice',
+      });
+    } catch (err) {
+      console.error('gift notice failed', { to, err });
+    }
+  }
+}
+
 export async function notifySale(t: {
   orderId: number;
   venue: string;
@@ -380,7 +426,8 @@ export async function notifySale(t: {
 }) {
   const who = t.buyerName || t.buyerEmail || 'A buyer';
   const contact = t.buyerName && t.buyerEmail ? ` · ${t.buyerEmail}` : '';
-  for (const to of SALE_NOTICE_TO) {
+  for (const to of teamRecipients()) {
+    try {
     await send({
       to,
       subject: `Box office sale — ${t.city}: ${money(t.total)}`,
@@ -402,6 +449,9 @@ export async function notifySale(t: {
         `Order #${t.orderId} · ${t.channel === 'door' ? 'door sale' : 'online'}`,
       campaign: 'boxoffice-sale-notice',
     });
+    } catch (err) {
+      console.error('sale notice failed', { to, err });
+    }
   }
 }
 
@@ -510,6 +560,19 @@ export async function onOffering(s: CheckoutSession, country: string | null): Pr
     }
   } catch (err) {
     console.error('OFFERING GIFT EMAIL FAILED', { session: s.id, err });
+  }
+
+  // The team hears about every gift, as it hears about every sale.
+  try {
+    await notifyOffering({
+      amount,
+      venue: event?.venue ?? null,
+      city: event ? `${event.city}${event.region ? `, ${event.region}` : ''}` : null,
+      giverName: name,
+      giverEmail: email,
+    });
+  } catch (err) {
+    console.error('gift notice failed', { session: s.id, err });
   }
 
   return new Response('ok', { status: 200 });

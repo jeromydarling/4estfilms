@@ -1,0 +1,39 @@
+name: Box office nightly
+
+# The evening email: today's tickets and gifts, and the running totals. The
+# Worker composes and sends it; this is only the alarm clock, the same one the
+# morning digest uses (same admin bearer token).
+#
+# 03:15 UTC is 9:15pm Central in winter (10:15pm in summer) — after the night's
+# last show and Q&A, before bed either way.
+
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  nightly:
+    name: Send the nightly summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: Ask the Worker to send it
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          token="$(printf '%s' "$ADMIN_TOKEN" | tr -d '[:space:]')"
+          token="${token#Bearer}"
+          token="${token#bearer}"
+          if [ -z "$token" ]; then echo "ADMIN_TOKEN is empty in the production environment" >&2; exit 1; fi
+          status="$(curl -sS -o /tmp/nightly.json -w '%{http_code}' -X POST \
+            https://4estfilms.studio/api/admin/boxoffice/nightly \
+            -H "authorization: Bearer $token" \
+            -H "content-type: application/json")"
+          echo "Worker answered $status: $(cat /tmp/nightly.json)"
+          case "$status" in
+            200) ;;
+            404) echo "The Worker refused the token: ADMIN_TOKEN here does not match the Worker's ADMIN_TOKEN secret." >&2; exit 1 ;;
+            *) exit 1 ;;
+          esac
