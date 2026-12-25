@@ -1,0 +1,16 @@
+-- CAST10 is removed from the box office.
+--
+-- CAST10 (migration 0025) was the cast-and-friends 10% code, set to expire
+-- at midnight Central as Christmas Day 2026 began, when public sales opened.
+-- On Dec 25, 2026 Jeromy directed that the discount code come out of the
+-- box office entirely rather than sit in the table expired, so the row is
+-- deleted. Ten orders used it during its valid window; those orders keep
+-- their recorded promo_code and totals — only the code itself goes away.
+--
+-- The partner codes (STWENCESLAUS, CATHEDRALSF, STCECILIA, TOUR2027) are
+-- untouched: they are tracking/partner codes, not public discounts.
+--
+-- Safe to run twice: deleting a code that is not there changes nothing.
+-- This statement was applied to production directly on Dec 25, 2026 ahead
+-- of this migration landing, so production and the repo agree.
+DELETE FROM bo_promo_codes WHERE code = 'CAST10';
