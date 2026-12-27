@@ -1,0 +1,277 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { hasSession } from '../../../lib/admin';
+import { SEGMENTS, STEPS, TAGS, getTemplate, isSegment, isStep } from '../../../lib/countdown';
+
+export const prerender = false;
+
+if (!(await hasSession(Astro.request))) return Astro.redirect('/admin/');
+
+const q = Astro.url.searchParams;
+const segment = isSegment(q.get('segment')) ? (q.get('segment') as (typeof SEGMENTS)[number]['id']) : 'ga';
+const step = isStep(q.get('step')) ? (Number(q.get('step')) as (typeof STEPS)[number]) : 14;
+const seg = SEGMENTS.find((s) => s.id === segment)!;
+const tpl = await getTemplate(segment, step);
+const stepLabel = (n: number) => (n === 1 ? 'Day before' : `${n} days out`);
+---
+
+<Admin title="Countdown emails">
+  <h1>Countdown emails</h1>
+  <p class="sub">
+    The emails that go out 14, 7, 3 and 1 days before each stop. Every ticket
+    holder, VIP guest, donor and sponsor gets one on schedule; this is where you
+    change what they say. Saved changes apply to the next send.
+  </p>
+
+  <nav class="tabs" aria-label="Audience">
+    {SEGMENTS.map((s) => (
+      <a href={`?segment=${s.id}&step=${step}`} aria-current={s.id === segment ? 'page' : undefined}>{s.label}</a>
+    ))}
+  </nav>
+  <nav class="tabs tabs--steps" aria-label="Step">
+    {STEPS.map((n) => (
+      <a href={`?segment=${segment}&step=${n}`} aria-current={n === step ? 'page' : undefined}>{stepLabel(n)}</a>
+    ))}
+  </nav>
+  <p class="note">
+    <strong>{seg.label}:</strong> {seg.who}.
+    {segment !== 'donor' && ' Each person’s ticket codes are added under your words automatically.'}
+    {segment === 'donor' && ' A “Get tickets” button is added under your words automatically.'}
+    {tpl.custom ? ' This one has been edited.' : ' This is the built-in wording — edit and save to change it.'}
+  </p>
+
+  <div class="grid" data-app data-segment={segment} data-step={String(step)}>
+    <section class="edit">
+      <label class="field"><span class="label">Subject</span>
+        <input type="text" data-subject value={tpl.subject} maxlength="200" />
+      </label>
+      <label class="field"><span class="label">Heading <span class="note">(the big line at the top)</span></span>
+        <input type="text" data-heading value={tpl.heading} maxlength="200" />
+      </label>
+
+      <span class="label">Message</span>
+      <div class="etools" role="toolbar" aria-label="Formatting">
+        <button type="button" data-cmd="bold" title="Bold"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" title="Italic"><em>I</em></button>
+        <button type="button" data-cmd="formatBlock" data-arg="h2" title="Heading">H</button>
+        <button type="button" data-cmd="formatBlock" data-arg="h3" title="Subheading">h</button>
+        <button type="button" data-cmd="formatBlock" data-arg="p" title="Normal text">¶</button>
+        <button type="button" data-cmd="insertUnorderedList" title="Bullets">• List</button>
+        <button type="button" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+        <button type="button" data-cmd="formatBlock" data-arg="blockquote" title="Quote">“ ”</button>
+        <button type="button" data-link title="Link">Link</button>
+        <button type="button" data-pic title="Picture">Picture</button>
+        <button type="button" data-cmd="undo" title="Undo">↶</button>
+        <button type="button" data-cmd="redo" title="Redo">↷</button>
+        <select data-tag aria-label="Insert a name, venue or time">
+          <option value="">Insert…</option>
+          {TAGS.map(([k, d]) => <option value={k}>{d}</option>)}
+        </select>
+        <input type="file" data-file accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+      </div>
+      <div class="linkbar" data-linkbar hidden>
+        <input type="url" data-url placeholder="https://… or mailto:…" aria-label="Link address" />
+        <button type="button" data-apply>Apply</button>
+        <button type="button" data-unlink>Remove link</button>
+        <button type="button" data-cancel>Cancel</button>
+      </div>
+      <div class="ed" data-ed contenteditable="true" role="textbox" aria-multiline="true" aria-label="Email message" set:html={tpl.body_html}></div>
+      <p class="note" data-pichint>Pictures upload to our site and are shown to the width of the email. JPG, PNG, WebP or GIF, up to 2.5 MB.</p>
+
+      <div class="actions">
+        <button type="button" class="primary" data-save>Save</button>
+        <button type="button" data-preview>Refresh preview</button>
+        <details class="sure">
+          <summary class="ghost">Reset to built-in wording</summary>
+          <div class="sure__box">
+            <p>Throw away your edits to this email and go back to the built-in wording?</p>
+            <button type="button" data-reset>Yes, reset it</button>
+          </div>
+        </details>
+        <span class="status" data-status role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="test">
+        <label class="field"><span class="label">Send a test to</span>
+          <input type="email" data-to placeholder="you@example.com" />
+        </label>
+        <button type="button" data-test>Send test</button>
+        <p class="note">Sent with your current words, even if unsaved. Use an address that is not @4estfilms.studio.</p>
+      </div>
+    </section>
+
+    <section class="view">
+      <p class="label">Preview <span class="note" data-subj></span></p>
+      <iframe data-frame title="Email preview" sandbox="" referrerpolicy="no-referrer"></iframe>
+    </section>
+  </div>
+</Admin>
+
+<script>
+  const app = document.querySelector<HTMLElement>('[data-app]')!;
+  const $ = <T extends HTMLElement>(s: string) => app.querySelector<T>(s)!;
+  const ed = $<HTMLDivElement>('[data-ed]');
+  const subject = $<HTMLInputElement>('[data-subject]');
+  const heading = $<HTMLInputElement>('[data-heading]');
+  const statusEl = $('[data-status]');
+  const frame = $<HTMLIFrameElement>('[data-frame]');
+  const linkbar = $('[data-linkbar]');
+  const url = $<HTMLInputElement>('[data-url]');
+  const segment = app.dataset.segment!;
+  const step = Number(app.dataset.step);
+  let dirty = false;
+  let saved: Range | null = null;
+
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+  const say = (m: string, bad = false) => { statusEl.textContent = m; statusEl.classList.toggle('bad', bad); };
+  const post = async (action: string, extra: Record<string, unknown> = {}) => {
+    const r = await fetch('/api/admin/boxoffice/templates', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, segment, step, subject: subject.value, heading: heading.value, body_html: ed.innerHTML, ...extra }),
+    });
+    return (await r.json()) as Record<string, any>;
+  };
+  const touch = () => { dirty = true; say('Unsaved changes'); };
+  const keepRange = () => { const s = getSelection(); if (s && s.rangeCount && ed.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
+  const restoreRange = () => { ed.focus(); const s = getSelection(); if (saved && s) { s.removeAllRanges(); s.addRange(saved); } };
+
+  for (const el of [subject, heading]) el.addEventListener('input', touch);
+  ed.addEventListener('input', touch);
+  ed.addEventListener('keyup', keepRange);
+  ed.addEventListener('mouseup', keepRange);
+  // Paste as plain words: what comes from Word or a web page carries styles an email cannot honour.
+  ed.addEventListener('paste', (e) => {
+    e.preventDefault();
+    document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
+  });
+
+  for (const b of app.querySelectorAll<HTMLButtonElement>('[data-cmd]')) {
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection in the editor
+    b.addEventListener('click', () => {
+      ed.focus();
+      document.execCommand(b.dataset.cmd!, false, b.dataset.arg);
+      touch();
+    });
+  }
+  app.querySelector<HTMLElement>('[data-tag]')!.addEventListener('change', (e) => {
+    const sel = e.target as HTMLInputElement; // a <select>: only .value is used
+    if (!sel.value) return;
+    restoreRange();
+    document.execCommand('insertText', false, `{{${sel.value}}}`);
+    sel.value = '';
+    touch();
+  });
+
+  // Links: an inline bar rather than a browser prompt, so the selection survives.
+  $('[data-link]').addEventListener('mousedown', keepRange);
+  $('[data-link]').addEventListener('click', () => {
+    keepRange();
+    const a = (saved?.startContainer.parentElement as HTMLElement | null)?.closest('a');
+    url.value = a?.getAttribute('href') ?? '';
+    linkbar.hidden = false;
+    url.focus();
+  });
+  $('[data-apply]').addEventListener('click', () => {
+    const v = url.value.trim();
+    linkbar.hidden = true;
+    if (!v) return;
+    restoreRange();
+    const href = /^(https?:|mailto:|tel:)/i.test(v) ? v : v.includes('@') && !v.includes('/') ? `mailto:${v}` : `https://${v}`;
+    if (saved && saved.collapsed) document.execCommand('insertHTML', false, `<a href="${href.replace(/"/g, '&quot;')}">${href.replace(/</g, '&lt;')}</a>`);
+    else document.execCommand('createLink', false, href);
+    touch();
+  });
+  $('[data-unlink]').addEventListener('click', () => { linkbar.hidden = true; restoreRange(); document.execCommand('unlink'); touch(); });
+  $('[data-cancel]').addEventListener('click', () => { linkbar.hidden = true; restoreRange(); });
+  url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('[data-apply]').click(); } });
+
+  // Pictures.
+  const file = $<HTMLInputElement>('[data-file]');
+  $('[data-pic]').addEventListener('mousedown', keepRange);
+  $('[data-pic]').addEventListener('click', () => { keepRange(); file.click(); });
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    say('Uploading…');
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const r = await fetch('/api/admin/boxoffice/template-image', { method: 'POST', body: fd });
+      const j = (await r.json()) as { ok: boolean; url?: string; error?: string };
+      if (!j.ok || !j.url) { say(j.error ?? 'The picture did not upload.', true); return; }
+      restoreRange();
+      document.execCommand('insertHTML', false, `<img src="${j.url}" alt="${f.name.replace(/\.[^.]+$/, '').replace(/[^\w -]/g, ' ').trim()}">`);
+      touch();
+      say('Picture added. Click it and press Delete to remove it.');
+    } catch {
+      say('The picture did not upload — check your connection.', true);
+    }
+  });
+
+  const preview = async () => {
+    const j = await post('preview');
+    if (!j.ok) { say(j.error ?? 'No preview.', true); return; }
+    frame.srcdoc = j.html;
+    $('[data-subj]').textContent = `— ${j.subject}`;
+  };
+  $('[data-preview]').addEventListener('click', preview);
+
+  $('[data-save]').addEventListener('click', async () => {
+    say('Saving…');
+    const j = await post('save');
+    if (!j.ok) { say(j.error ?? 'Not saved.', true); return; }
+    ed.innerHTML = j.body_html; // what was kept, exactly
+    dirty = false;
+    say('Saved — the next countdown uses this.');
+    preview();
+  });
+  $('[data-reset]').addEventListener('click', async () => {
+    const j = await post('reset');
+    if (!j.ok) { say('Could not reset.', true); return; }
+    subject.value = j.template.subject; heading.value = j.template.heading; ed.innerHTML = j.template.body_html;
+    dirty = false;
+    say('Back to the built-in wording.');
+    preview();
+  });
+  $('[data-test]').addEventListener('click', async () => {
+    say('Sending test…');
+    const j = await post('test', { to: $<HTMLInputElement>('[data-to]').value });
+    say(j.ok ? 'Test sent — check that inbox.' : j.error ?? 'Not sent.', !j.ok);
+  });
+
+  addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); } });
+  preview();
+</script>
+
+<style is:global>
+  .note { color: var(--dim); font-size: .82rem; margin: .4rem 0; }
+  .tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: 1rem 0 .6rem; }
+  .tabs a { padding: .45rem .9rem; border: 1px solid var(--rule); border-radius: 3px; color: var(--dim); font-size: .88rem; }
+  .tabs a[aria-current='page'] { color: var(--bone); border-color: var(--blood); background: var(--ink-2); }
+  .tabs--steps a { font-size: .82rem; padding: .35rem .75rem; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.6rem; margin-top: 1rem; align-items: start; }
+  @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  [data-subj] { text-transform: none; letter-spacing: 0; }
+  .field { display: block; margin: 0 0 .9rem; }
+  .field input, .test input, .linkbar input { width: 100%; background: var(--ink-2); border: 1px solid var(--rule); border-radius: 3px; color: var(--bone); font: inherit; padding: .55rem .65rem; }
+  .etools { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0; }
+  .etools button, .etools select, .linkbar button, .actions button, .test button, .ghost { background: var(--ink-2); border: 1px solid var(--rule); border-radius: 3px; color: var(--bone); font: inherit; font-size: .82rem; padding: .4rem .65rem; cursor: pointer; }
+  .etools button:hover, .actions button:hover { border-color: var(--dim); }
+  .etools select { width: 8rem; max-width: 100%; }
+  .linkbar { display: flex; gap: .4rem; margin: .3rem 0; }
+  .linkbar[hidden] { display: none; }
+  .linkbar input { flex: 1 1 auto; }
+  .ed { min-height: 22rem; max-height: 40rem; overflow: auto; background: #08080a; border: 1px solid var(--rule); border-radius: 3px; padding: 1rem 1.1rem; color: #b9b2a5; font: 16px/1.65 -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  .ed:focus { outline: 2px solid var(--blood); outline-offset: 1px; }
+  .ed img { max-width: 100%; height: auto; cursor: pointer; }
+  .ed a { color: #f2ede3; text-decoration: underline; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 1rem 0; }
+  .actions .primary { background: var(--blood); border-color: var(--blood); color: #fff; font-weight: 600; }
+  .status { font-size: .85rem; color: var(--dim); }
+  .status.bad { color: #e08a8a; }
+  .test { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; border-top: 1px solid var(--rule); padding-top: 1rem; }
+  .test .field { flex: 1 1 14rem; margin: 0; }
+  .test p { flex-basis: 100%; margin: 0; }
+  .view iframe { width: 100%; height: 46rem; border: 1px solid var(--rule); border-radius: 3px; background: #08080a; }
+</style>
