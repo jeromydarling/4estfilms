@@ -26,6 +26,15 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export const POST: APIRoute = async ({ request, url }) => {
   if (!(await isAdmin(request, url))) return json({ ok: false }, 404);
+  return runDigest();
+};
+
+/**
+ * The job itself, with no request in it: the route above calls it after
+ * checking the admin password, and the Worker's own cron trigger (worker.ts)
+ * calls it directly, so the schedule needs no password at all.
+ */
+export async function runDigest(): Promise<Response> {
 
   const db = env.DB;
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -121,4 +130,4 @@ export const POST: APIRoute = async ({ request, url }) => {
   }
 
   return json({ ok: true, to, yesterday, gross_cents: yGross, seats: ySeats, soft: soft.length, owed: owed.length });
-};
+}
