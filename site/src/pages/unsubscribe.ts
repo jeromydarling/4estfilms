@@ -7,6 +7,12 @@ export const prerender = false;
 const drop = async (token: string) => {
   const db = env.DB;
   if (!db || !/^[a-f0-9]{32}$/.test(token)) return false;
+  // A countdown email's link: stop those for that address. Idempotent, and
+  // silent about whether the token matched, like the subscriber path below.
+  await db
+    .prepare(`INSERT OR IGNORE INTO bo_optout (email) SELECT email FROM bo_mailtoken WHERE token = ?1`)
+    .bind(token)
+    .run();
   const r = await db
     .prepare(
       `UPDATE subscribers SET unsubscribed_at = datetime('now')
