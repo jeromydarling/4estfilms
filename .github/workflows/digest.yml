@@ -7,9 +7,12 @@ name: Box office digest
 # 12:45 UTC is 7:45am Central in summer and 6:45am in winter — before the
 # day's first phone call either way.
 
+# NO LONGER SCHEDULED HERE. The Worker runs this itself on a Cloudflare cron
+# trigger (wrangler.jsonc "triggers", handled in site/src/worker.ts), so it
+# needs no password and cannot break when the admin password changes. This
+# workflow stays as a manual "run it now" button, and it needs ADMIN_TOKEN to
+# match the Worker's. Do NOT re-add a schedule here: both would send.
 on:
-  schedule:
-    - cron: '45 12 * * *'
   workflow_dispatch:
 
 jobs:

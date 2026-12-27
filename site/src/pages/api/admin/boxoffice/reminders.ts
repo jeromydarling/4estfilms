@@ -64,6 +64,11 @@ export const POST: APIRoute = async ({ request, url }) => {
   } catch {
     /* no body is a live run */
   }
+  return runReminders(dry);
+};
+
+/** The job itself — called by the route above and by the Worker's cron trigger (worker.ts). */
+export async function runReminders(dry = false): Promise<Response> {
 
   const db = env.DB;
   const now = Date.now();
@@ -192,4 +197,4 @@ export const POST: APIRoute = async ({ request, url }) => {
   }
 
   return json({ ok: true, dry, events_checked: events.length, would_send: wouldSend, sent, failed, detail });
-};
+}

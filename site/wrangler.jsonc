@@ -1,6 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "4estfilms",
+
+  // Our own entry point: Astro's handler for the site, plus the schedule below.
+  "main": "src/worker.ts",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["nodejs_compat"],
 
@@ -10,6 +13,12 @@
   },
 
   "observability": { "enabled": true },
+
+  // The Worker's own schedule, in UTC (src/worker.ts maps each to its job).
+  //   12:45  morning digest         (6:45am Central in winter)
+  //   03:15  nightly summary        (9:15pm CST / 10:15pm CDT)
+  //   15:00  countdown emails       (9am CST / 10am CDT)
+  "triggers": { "crons": ["45 12 * * *", "15 3 * * *", "0 15 * * *"] },
 
   // Box office go-live switch (lib/boxoffice.ts stripeKey): a live Stripe
   // key is refused unless this is "true". Set Nov 18, 2026, at Jeromy's

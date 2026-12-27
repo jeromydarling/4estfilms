@@ -61,6 +61,15 @@ export function chicagoDay(now = new Date()): { label: string; from: string; to:
 
 export const POST: APIRoute = async ({ request, url }) => {
   if (!(await isAdmin(request, url))) return json({ ok: false }, 404);
+  return runNightly();
+};
+
+/**
+ * The job itself, with no request in it: the route above calls it after
+ * checking the admin password, and the Worker's own cron trigger (worker.ts)
+ * calls it directly, so the schedule needs no password at all.
+ */
+export async function runNightly(): Promise<Response> {
 
   const db = env.DB;
   const day = chicagoDay();
@@ -179,4 +188,4 @@ export const POST: APIRoute = async ({ request, url }) => {
     ok: true, to: to.length, failed: failed.length, day: today,
     ticket_cents: tGross, seats: tSeats, gift_cents: gCents, gifts: gGifts,
   });
-};
+}
